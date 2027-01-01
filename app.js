@@ -464,7 +464,7 @@ function refreshDay() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { fitScreen(); refreshDay(); loadWeather(); if (S.ready && tab === 'home' && !$('#sheet').open) render(); hello(); } });
 setInterval(() => {
-  refreshDay(); loadWeather();
+  fitScreen(); refreshDay(); loadWeather(); // iOS change parfois la hauteur sans prévenir
   if (Date.now() - skyAt > 12e4) refreshSky();
   const b = $('#locked');
   if (!b) return;
@@ -475,15 +475,19 @@ addEventListener('storage', e => { if (e.key === STORE) { S = load(); C = L.comp
 // App installée sur iPhone : la page peut s'arrêter avant le bas de l'écran, d'exactement la hauteur
 // de la barre d'état (bug WebKit 313800). On ne signale que ce cas précis au style.
 function fitScreen() {
-  let short = false;
+  const root = document.documentElement;
+  let short = false, tall = false;
   if (installed() && innerWidth < innerHeight) {
     const probe = Object.assign(document.createElement('div'), { style: 'position:fixed;visibility:hidden;height:env(safe-area-inset-top)' });
     document.body.append(probe);
     const bar = probe.offsetHeight;
     probe.remove();
-    short = bar > 0 && Math.abs(screen.height - document.body.getBoundingClientRect().height - bar) <= 6;
+    const miss = screen.height - document.body.getBoundingClientRect().height;
+    short = bar > 0 && Math.abs(miss - bar) <= 6;
+    tall = bar > 0 && Math.abs(miss) <= 6;
+    root.style.setProperty('--bar', `${bar}px`);
   }
-  document.documentElement.classList.toggle('short', short);
+  root.classList.toggle('short', short); root.classList.toggle('tall', tall);
 }
 fitScreen();
 addEventListener('resize', fitScreen);

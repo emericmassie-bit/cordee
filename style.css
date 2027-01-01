@@ -3,12 +3,13 @@ font:16px/1.45 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Ro
 @media(prefers-color-scheme:dark){:root{--bg:#0e172b;--soft:#1b2742;--line:#2b3a5b;--ink:#f1f5fc;--mute:#a7b5cf;--bluetext:#8db4ff;--hottext:#ff9478;--ok:#2c9c63}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink)}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--edge,var(--bg));color:var(--ink)}
 /* .short (posé par app.js) : iOS oublie une bande en bas de l'écran. Rien ne s'y dessine, sauf la couleur de html :
+   .tall : au lancement, la page peut se croire entière alors que la bande n'est pas dessinée ; les boîtes s'en méfient.
    tout le contenu reste au-dessus, sans marge de sécurité en plus, et la bande prend la couleur de l'écran affiché. */
-:root{--sb:env(safe-area-inset-bottom)}.short{--sb:0px}
-.short:has(#full[open]){background:#1857d6}.short:has(#full[open] .wave){background:#0b4f59}
-.short:has(#full[open] .mot){background:color-mix(in srgb,#1857d6,#fff 32.8%)}.short:has(#full[open] .dit){background:color-mix(in srgb,#3b2f8f,#fff 32.8%)}.short:has(#full[open] .idee){background:color-mix(in srgb,#0f6b73,#fff 32.8%)}
+:root{--sb:env(safe-area-inset-bottom)}.short{--sb:0px}.tall dialog{--sb:calc(var(--bar) + 24px)}
+:root:has(#full[open]){--edge:#1857d6}:root:has(#full[open] .wave){--edge:#0b4f59}
+:root:has(#full[open] .mot){--edge:color-mix(in srgb,#1857d6,#fff 32.8%)}:root:has(#full[open] .dit){--edge:color-mix(in srgb,#3b2f8f,#fff 32.8%)}:root:has(#full[open] .idee){--edge:color-mix(in srgb,#0f6b73,#fff 32.8%)}
 body{display:flex;flex-direction:column;height:auto;position:fixed;inset:0}
 h1,h2,h3,p{margin:0}h2{font-size:22px;line-height:1.15;font-weight:800}h3{font-size:17px;font-weight:750}
 button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}

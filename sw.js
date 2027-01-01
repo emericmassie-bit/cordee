@@ -1,5 +1,5 @@
 // Changer VERSION à chaque mise en ligne : c'est ce qui livre la nouvelle version.
-const VERSION = 'cordee-6';
+const VERSION = 'cordee-7';
 const FILES = ['./', 'style.css', 'app.js', 'logic.js', 'ciel.js', 'scene.js', 'messages.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => e.waitUntil(
