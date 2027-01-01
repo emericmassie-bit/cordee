@@ -6,6 +6,7 @@ Seul appel externe, si une ville est choisie : la météo d'[Open-Meteo](https:/
 
 - `logic.js` : règles du jeu, sans interface. Tests : `npm test`
 - `ciel.js` : position du soleil et météo
+- `messages.js` : messages du jour et leurs sources (une citation se recopie mot pour mot de la page indiquée)
 - `scene.js` : illustrations SVG ; `app.js` : écrans ; `sw.js` : hors ligne
 - Essai local : `python3 -m http.server`, puis http://localhost:8000
 

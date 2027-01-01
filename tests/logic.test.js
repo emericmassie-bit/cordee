@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../logic.js';
 import * as M from '../ciel.js';
+import { MESSAGES, SOURCES, messageOf } from '../messages.js';
 
 const make = (start, marks, extra = {}) => {
   const st = { ...L.newState(start), start, ...extra };
@@ -121,4 +122,20 @@ test('météo : codes connus, inconnus, ville nettoyée', () => {
   assert.equal(M.weather(42), null); assert.equal(M.weather(undefined), null);
   assert.deepEqual(M.cleanPlace({ name: 'X', lat: 48.8566, lon: 2.3522, z: 1 }), { name: 'X', lat: 48.9, lon: 2.4 });
   for (const b of [null, {}, { name: 'X', lat: 'a', lon: 1 }, { name: 'X', lat: 95, lon: 1 }]) assert.equal(M.cleanPlace(b), null);
+});
+test('message du jour : pas de répétition, sources présentes, calculs justes', () => {
+  const n = MESSAGES.length, from = L.dayNumber('2027-01-01');
+  assert.ok(n >= 180);
+  assert.equal(new Set(Array.from({ length: n }, (_, i) => messageOf(from + i, 2, 3).text)).size, n);
+  for (const m of MESSAGES) {
+    assert.ok(!m.src || SOURCES[m.src], m.text);
+    assert.ok(!m.by || m.src, `citation sans source : ${m.text}`);
+    assert.ok(!m.text.includes("'"), m.text);
+  }
+  for (let i = 0; i < n; i++) {
+    assert.doesNotMatch(messageOf(i, 2, 3).text, /[{}]/);
+    assert.notEqual(messageOf(i, 0, 3).kind, 'toi');
+  }
+  const i = MESSAGES.findIndex(m => m.text.includes('{verres365}'));
+  assert.match(messageOf(i, 2, 3).text, /730 verres/);
 });

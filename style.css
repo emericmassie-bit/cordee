@@ -60,7 +60,7 @@ label{position:relative}
 .arms{opacity:0}.cheer .arms{opacity:1}.cheer .arm,.cheer .pole{opacity:0}.cheer .climber{animation:jump .42s ease-in-out infinite alternate}@keyframes jump{to{transform:translateY(-13px)}}
 .hero>svg.in{animation:fade .5s both}@keyframes fade{from{opacity:0}}
 .count .pop{animation:pop .5s cubic-bezier(.2,1.6,.4,1);transform-origin:0 100%}
-.meteo{margin-top:12px;min-height:44px;margin-left:-4px;display:inline-flex;align-items:center;color:#fff}.meteo span{background:#10203a8c;border-radius:14px;padding:5px 12px;font-size:15px;font-weight:650;text-shadow:none}
+.meteo{margin:12px 6px 0 -4px;min-height:44px;display:inline-flex;align-items:center;color:#fff}.meteo span{background:#10203a8c;border-radius:14px;padding:5px 12px;font-size:15px;font-weight:650;text-shadow:none}
 .rain,.snow{animation:fall 1s linear infinite}.snow{animation-name:flakes}@keyframes fall{to{transform:translate(-14px,600px)}}@keyframes flakes{50%{transform:translate(14px,300px)}to{transform:translate(0,600px)}}
 .fog{animation:drift 22s ease-in-out infinite alternate}.bolt{opacity:0;animation:bolt 9s linear infinite}@keyframes bolt{0%,91%{opacity:0}92%{opacity:.9}97%,to{opacity:0}}
 .towns{display:grid;gap:8px}.towns button{min-height:52px;text-align:left;padding:8px 14px;border-radius:15px;background:var(--soft)}.towns b{display:block}
@@ -105,6 +105,11 @@ dialog{color:var(--ink);border:0;padding:0;background:var(--bg)}dialog::backdrop
 .party h2{font-size:34px}.party .big{font-size:132px;line-height:.85;font-weight:850;letter-spacing:-5px;animation:pop .5s cubic-bezier(.2,1.6,.4,1)}@keyframes pop{from{transform:scale(.3)}}
 .gains{display:grid;gap:8px;width:100%;max-width:340px}.gains div{display:flex;justify-content:space-between;gap:12px;text-align:left;background:#ffffff24;border-radius:15px;padding:11px 15px;font-weight:700}.gains b{white-space:nowrap;color:var(--sun)}
 .party .btn{max-width:340px}.party .medal{width:190px;border-radius:46px;animation:pop .6s cubic-bezier(.2,1.6,.4,1);margin:0}
+.mot{position:relative;overflow:hidden;align-items:stretch;text-align:left;justify-content:flex-start;gap:16px;padding-top:calc(env(safe-area-inset-top) + 28px)}.mot.dit{background:#3b2f8f}.mot.idee{background:#0f6b73}
+.mot>svg{position:absolute;left:0;bottom:0;width:100%;height:240px}.mot>:not(svg){position:relative}.mot .say{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;padding-bottom:20px;animation:rise .6s cubic-bezier(.2,.9,.3,1) both}@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+.mot .tag{align-self:flex-start;background:#10203a59;border-radius:14px;padding:6px 13px;font-size:15px;font-weight:700}.mot h2{font-size:33px;line-height:1.18;text-wrap:pretty}.mot h2.len{font-size:27px;line-height:1.24}.mot .ctx{font-weight:650}
+.mot:focus{outline:0}@media(max-width:350px),(max-height:620px){.mot h2{font-size:26px}.mot h2.len{font-size:21px}.mot{gap:10px}.mot circle{display:none}.meteo span{font-size:14px!important;padding:5px 9px!important}}
+.mot a{color:#fff;font-size:14px;min-height:44px;display:inline-flex;align-items:center;align-self:flex-start;text-underline-offset:3px}.mot .why{background:#10203ae0;border-radius:16px;padding:10px 15px;overflow-wrap:anywhere}.mot .btn{max-width:none}
 .wave{background:#0b4f59}.breath{width:210px;height:210px;border-radius:50%;background:#ffffff1f;display:grid;place-items:center;font-size:20px;font-weight:750;position:relative}
 .breath::before{content:"";position:absolute;inset:0;border-radius:50%;background:#3bb0b0;transform:scale(.5);animation:br 10s ease-in-out infinite}.breath span{position:relative}@keyframes br{40%{transform:scale(1)}}
 .wave .time{font-size:60px;font-weight:850;line-height:1;font-variant-numeric:tabular-nums}.wave .link{color:#fff}

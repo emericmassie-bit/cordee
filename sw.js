@@ -1,6 +1,6 @@
 // Changer VERSION à chaque mise en ligne : c'est ce qui livre la nouvelle version.
-const VERSION = 'cordee-4';
-const FILES = ['./', 'style.css', 'app.js', 'logic.js', 'ciel.js', 'scene.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png'];
+const VERSION = 'cordee-5';
+const FILES = ['./', 'style.css', 'app.js', 'logic.js', 'ciel.js', 'scene.js', 'messages.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));

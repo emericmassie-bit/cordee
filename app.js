@@ -1,6 +1,7 @@
 import * as L from './logic.js';
 import * as M from './ciel.js';
 import { scene, item, pose, progress } from './scene.js';
+import { messageOf, SOURCES } from './messages.js';
 
 const STORE = 'cordee.v1';
 const $ = s => document.querySelector(s);
@@ -102,7 +103,7 @@ function home() {
   return `<div class="hero">${scene(C.total, env())}<div class="over">
     <button class="lvl" data-act="tab" data-v="win" aria-label="Niveau ${C.level}, rang ${C.rank}. Voir les trophées"><b>${C.level}</b><div><small><span>Rang ${C.rank}</span><span>encore ${num(left)} XP</span></small><div class="bar"><i style="width:${C.levelPct * 100}%"></i></div></div></button>
     <div class="count"><strong>${C.streak}</strong><span>${C.streak >= 2 ? 'jours' : 'jour'}<br>de suite</span></div>
-    <button class="meteo" data-act="place" aria-label="Météo : ${wxText()}. Changer de ville"><span id="wx">${wxText()}</span></button></div><p class="alt">${altText(C)}</p></div>
+    <button class="meteo" data-act="place" aria-label="Météo : ${wxText()}. Changer de ville"><span id="wx">${wxText()}</span></button><button class="meteo" data-act="mot"><span>Message du jour</span></button></div><p class="alt">${altText(C)}</p></div>
   <div class="card">
     ${saveFailed ? '<p class="note" role="alert">Sauvegarde impossible sur ce téléphone. Exporte tes données depuis « Moi ».</p>' : ''}
     ${C.pending.length ? `<button class="note" data-act="pending"><span>${C.pending.length > 1 ? `${C.pending.length} jours à confirmer` : `${day(C.pending[0], { weekday: 'long' })} à confirmer`.replace(/^./, c => c.toUpperCase())}</span><span>Répondre</span></button>` : ''}
@@ -179,7 +180,28 @@ function welcome() {
 // --- Feuilles ---
 const sheet = html => { const d = $('#sheet'); d.innerHTML = html; d.scrollTop = 0; if (!d.open) d.showModal(); };
 const closeSheet = () => $('#sheet').close();
-const full = html => { const d = $('#full'); d.innerHTML = html; if (!d.open) d.showModal(); };
+const full = html => { const d = $('#full'); d.innerHTML = html; if (!d.open) d.showModal(); d.scrollTop = 0; };
+
+// --- Message du jour : plein écran à la première ouverture de la journée, relisible depuis l'accueil ---
+const MSTORE = 'cordee.message';
+let greeted = null, afterMot = false;
+try { greeted = localStorage.getItem(MSTORE); } catch { /* il s'affichera une fois par lancement */ }
+function showMot() {
+  const n = L.dayNumber(today), m = messageOf(n, S.perDay, S.price), why = S.reasons[n % (S.reasons.length || 1)], src = SOURCES[m.src];
+  full(`<div class="party mot ${m.by ? 'dit' : m.src ? '' : 'idee'}" tabindex="-1" autofocus><svg viewBox="0 0 390 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="312" cy="52" r="34" fill="#ffc531"/><path d="M0 150 70 84l44 40 66-76 78 88 48-34 84 70v68H0Z" fill="#fff" opacity=".16"/><path d="M0 196 92 140l70 44 96-62 132 78v40H0Z" fill="#fff" opacity=".2"/></svg>
+    <p class="tag">${m.label}</p><div class="say">${m.ctx ? `<p class="ctx">${m.ctx}</p>` : ''}<h2 class="${m.text.length > 120 ? 'len' : ''}">${m.by ? `«\u00a0${m.text}\u00a0»` : m.text}</h2>${m.by ? `<p><b>${m.by}</b></p>` : ''}
+    ${src ? `<a href="${src[1]}" target="_blank" rel="noopener">Source : ${src[0]}${m.tr ? ' (traduit de l’anglais)' : ''}</a>` : ''}</div>
+    ${why ? `<p class="why">Ta raison : <b>${esc(why)}</b></p>` : ''}<button class="btn sun" data-act="closefull">C’est parti</button></div>`);
+}
+// À l'ouverture : d'abord le message, puis les jours à confirmer.
+function hello(ask) {
+  if (!S.ready || stopPlay || $('#sheet').open || $('#full').open) return;
+  if (greeted === today) { if (ask && C.pending.length) pendingSheet(); return; }
+  greeted = today; afterMot = true;
+  try { localStorage.setItem(MSTORE, today); } catch { /* voir plus haut */ }
+  showMot();
+}
+$('#full').addEventListener('close', () => { if (afterMot) { afterMot = false; if (C.pending.length) pendingSheet(); } });
 
 function daySheet(k) {
   const d = S.days[k] || {}, lock = d.s !== 'ok' && !L.canValidate(k, new Date());
@@ -385,7 +407,7 @@ const ACT = {
   quest: () => celebrate(commit(() => setDay(today, { quest: !S.days[today]?.quest })), 'Défi relevé'),
   clear: k => { closeSheet(); commit(() => setDay(k, { s: null })); },
   allok: () => { closeSheet(); reward(commit(() => C.pending.forEach(k => setDay(k, { s: 'ok' }))), 'C’est noté'); },
-  chest: openChest, wave: startWave,
+  chest: openChest, wave: startWave, mot: showMot,
   place: placeSheet, locate, noplace: () => setPlace(null), town: i => { const { name, lat, lon } = found[i]; setPlace({ name, lat, lon }); },
   waved: () => celebrate(commit(s => s.urges.push(today)), 'Tu as tenu', true),
   reasons: () => sheet(`<form class="stack" data-form="reasons"><h2>Mes raisons</h2>${reasonChips()}<button class="btn">Enregistrer</button></form>`),
@@ -404,7 +426,7 @@ const saveReasons = f => { S.reasons = [...new Set([...f.getAll('r'), f.get('oth
 const FORM = {
   town: f => { document.activeElement?.blur(); findTown(f.get('q').trim()); },
   intro1: f => { intro = 3; commit(() => saveHabits(f)); $('#view').scrollTop = 0; },
-  intro2: f => { commit(s => { saveReasons(f); s.ready = true; }); $('#view').scrollTop = 0; navigator.storage?.persist?.().catch(() => {}); if (C.pending.length) pendingSheet(); },
+  intro2: f => { commit(s => { saveReasons(f); s.ready = true; }); $('#view').scrollTop = 0; navigator.storage?.persist?.().catch(() => {}); hello(true); },
   settings: f => { commit(() => saveHabits(f)); message('C’est enregistré', 'Tes compteurs sont à jour.'); },
   reasons: f => { closeSheet(); commit(() => saveReasons(f)); },
   day: (f, el) => { closeSheet(); reward(commit(() => setDay(el.dataset.k, { s: f.get('s'), mood: +f.get('mood') || null, note: f.get('note').trim() })), 'C’est noté'); },
@@ -440,7 +462,7 @@ function refreshDay() {
   today = k; C = L.compute(S, today);
   if (S.ready && !$('#sheet').open) render();
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { fitScreen(); refreshDay(); loadWeather(); if (S.ready && tab === 'home' && !$('#sheet').open) render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { fitScreen(); refreshDay(); loadWeather(); if (S.ready && tab === 'home' && !$('#sheet').open) render(); hello(); } });
 setInterval(() => {
   refreshDay(); loadWeather();
   if (Date.now() - skyAt > 12e4) refreshSky();
@@ -466,7 +488,7 @@ fitScreen();
 addEventListener('resize', fitScreen);
 
 render(); loadWeather();
-if (S.ready && C.pending.length) pendingSheet();
+hello(true);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
   // Une app installée reste longtemps ouverte en arrière-plan : on cherche la mise à jour à chaque retour.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
