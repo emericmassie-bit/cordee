@@ -5,6 +5,7 @@ import * as M from '../ciel.js';
 import { BOULETS, bouletOf, lineOf, shapeOf } from '../boulets.js';
 import { INFO, DRINKS, CLICHES } from '../jeux.js';
 import { zoneOf } from '../scene.js';
+import { GUIDES, DRINKS as RECETTES, DISHES, guideOf, drawStep } from '../defis.js';
 import { MESSAGES, SOURCES, messageOf } from '../messages.js';
 
 const make = (start, marks, extra = {}) => {
@@ -79,6 +80,18 @@ test('52 objets uniques puis plus rien', () => {
 test('les défis ne se répètent pas sur 21 jours', () => {
   const q = Array.from({ length: 21 }, (_, i) => L.questOf(L.addDays('2027-01-01', i)));
   assert.equal(new Set(q).size, 21);
+});
+test('chaque défi a son guide, au bon rang, avec un dessin par étape', () => {
+  assert.equal(GUIDES.length, L.QUESTS.length);
+  L.QUESTS.forEach((q, id) => {
+    const g = guideOf(id);
+    assert.equal(g.kind, /boisson/.test(q) ? 'drink' : /^Cuisine/.test(q) ? 'dish' : undefined, q);
+    for (let r = 0; r < (g.recipes || 1); r++) { const { steps } = guideOf(id, r); assert(steps.length >= 2, q); for (const s of steps) assert(s.t && (s.tool === 'breath' || /^<svg/.test(drawStep(s, null))) && !/undefined|NaN/.test(drawStep(s, null)), `${q} : ${s.t}`); }
+  });
+  for (const [id, tool] of [[3, 'note'], [12, 'breath'], [14, 'money'], [15, 'send'], [17, 'plan'], [20, 'why']]) assert(GUIDES[id].some(s => s.tool === tool), L.QUESTS[id]);
+});
+test('recettes : sans alcool', () => {
+  for (const r of [...RECETTES, ...DISHES]) assert.doesNotMatch(JSON.stringify(r), /\b(vin|bière|cidre|rhum|vodka|gin|liqueur|whisky|champagne|bitter|kombucha|vanille liquide)\b/i, r.name);
 });
 test('import : aller-retour et contenus invalides', () => {
   const st = make('2027-01-01', 'oxo', { ready: true, reasons: ['Dormir'] });

@@ -19,6 +19,7 @@ export const WAYPOINTS = [
 
 export const RANKS = ['Sentier', 'Bâton', 'Boussole', 'Mousqueton', 'Corde', 'Crampons', 'Piolet', 'Lanterne', 'Sommet'];
 
+// Chaque défi a son guide dans defis.js, au même rang.
 export const QUESTS = [
   'Marche 20 minutes dehors', 'Essaie une boisson sans alcool que tu ne connais pas',
   'Appelle ou écris à un proche', 'Écris une chose qui t’a fait plaisir aujourd’hui',
@@ -116,7 +117,8 @@ export const canValidate = (k, now) => k < key(now) || (k === key(now) && now.ge
 // XP cumulée nécessaire pour atteindre un niveau : 0, 150, 450, 900, 1500…
 export const levelXp = n => 75 * n * (n - 1);
 export const rankOf = level => RANKS[Math.min(RANKS.length - 1, Math.floor((level - 1) / 3))];
-export const questOf = k => QUESTS[(dayNumber(k) * 8) % QUESTS.length];
+export const questId = k => (dayNumber(k) * 8) % QUESTS.length;
+export const questOf = k => QUESTS[questId(k)];
 
 // Jeu du jour : chaque groupe de 4 jours contient les 4 jeux mélangés, jamais deux fois le même de suite.
 function gameDraw(n) {

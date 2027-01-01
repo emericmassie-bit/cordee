@@ -15,7 +15,7 @@ const O = SHOTS + '/a-', U = 'http://localhost:8123/';
   await shot('04-home');
   // appui trop court
   { const r = await p.locator('#hold').boundingBox(); await p.mouse.move(r.x + 9, r.y + 30); await p.mouse.down(); await p.clock.runFor(300); await p.mouse.up(); await p.clock.runFor(1500); assert(await p.locator('#hold').count()); }
-  await hold(); await p.waitForSelector('.party'); await p.clock.runFor(350); await p.screenshot({ path: O + '05-party.png' }); await click('[data-act=closefull]'); await click('[data-act=quest]'); await shot('06-done');
+  await hold(); await p.waitForSelector('.party'); await p.clock.runFor(350); await p.screenshot({ path: O + '05-party.png' }); await click('[data-act=closefull]'); await click('[data-act=quest]'); await click('[data-act=gdone]'); await shot('06-done');
   const day = async d => { await p.clock.setSystemTime(new Date(d)); await p.reload(); };
   // trois jours oubliés
   await day('2027-01-05T21:30:00+01:00'); await p.waitForSelector('#sheet[open]'); await shot('07-pending');

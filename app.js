@@ -4,6 +4,7 @@ import { scene, item, pose, progress, zoneOf, figure } from './scene.js';
 import { bouletOf, lineOf, shapeOf, drawBoulet } from './boulets.js';
 import { INFO, play } from './jeux.js';
 import { messageOf, SOURCES } from './messages.js';
+import { guideOf, drawStep } from './defis.js';
 
 const STORE = 'cordee.v1';
 const $ = s => document.querySelector(s);
@@ -150,7 +151,7 @@ function home() {
     ${C.chests ? `<button class="note" data-act="chest">${chestIcon}<span style="flex:1">${C.chests > 1 ? `${C.chests} coffres à ouvrir` : 'Un coffre à ouvrir'}</span><span>Ouvrir</span></button>` : ''}
     ${gameNote()}${main}
     <div class="two">
-      <button class="tile ${d.quest ? 'done' : ''}" data-act="quest" aria-pressed="${!!d.quest}"><span>${L.questOf(today)}</span><small>${d.quest ? 'Défi relevé' : 'Défi du jour, 30 XP'}</small></button>
+      <button class="tile ${d.quest ? 'done' : ''}" data-act="quest"><span>${L.questOf(today)}</span><small>${d.quest ? 'Défi relevé' : 'Défi du jour, 30 XP'}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></small></button>
       <button class="tile sea" data-act="wave"><span>J’ai envie de boire</span><small>10 minutes, 40 XP</small></button>
     </div>
     ${d.s ? '' : '<button class="link" data-act="slip">J’ai bu aujourd’hui</button>'}
@@ -458,6 +459,92 @@ function startWave() {
   clearInterval(wave); wave = setInterval(tick, 250); tick();
 }
 
+// --- Guide du défi : étapes animées. L'étape et le minuteur survivent à une fermeture de l'app ---
+const GSTORE = 'cordee.defi';
+let G = null, gTimer = 0;
+const gDone = () => !!S.days[G.day]?.quest;
+const gPlan = () => (G.f.when && G.f.then ? `${G.f.when} : ${G.f.then.replace(/^./, c => c.toLowerCase())}` : '');
+function gSave() { const { day, pick, i, end, on } = G; try { localStorage.setItem(GSTORE, JSON.stringify({ day, pick, i, end, on })); } catch { /* le guide repartira du début */ } }
+function openGuide() {
+  if (G?.day !== today) {
+    let o = null;
+    try { o = JSON.parse(localStorage.getItem(GSTORE)); } catch { /* pas de guide en cours */ }
+    const int = x => (Number.isInteger(x) && x >= 0 ? x : 0), same = o?.day === today, id = L.questId(today);
+    // Deux défis proposent des boissons : chacun part d'une recette différente, et change à chaque cycle.
+    G = { day: today, id, pick: same ? int(o.pick) : Math.floor(L.dayNumber(today) / L.QUESTS.length) * 2 + (id === 11 ? 1 : 0), i: same ? int(o.i) : 0, end: same ? int(o.end) : 0, on: same ? int(o.on) : 0, f: {} };
+  }
+  if (gDone()) G.i = 0;
+  showGuide();
+}
+const TOOLS = {
+  note: () => `<textarea name="note" maxlength="${Math.max(0, 499 - (S.days[G.day]?.note || '').length)}" aria-label="Une chose qui t’a fait plaisir">${esc(G.f.note || '')}</textarea>`,
+  bed: () => `<input type="time" name="bed" aria-label="Heure habituelle du coucher" value="${G.f.bed || '23:00'}"><p class="fort" id="bed" role="status">${bedText()}</p>`,
+  money: () => `<p class="fort">${(S.perDay * S.price).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</p>`,
+  why: () => (S.reasons.length ? `<div class="chips">${S.reasons.map(r => `<span class="chip">${esc(r)}</span>`).join('')}</div>` : '<p>Tu n’en as pas encore noté.</p>') + '<button class="link" data-act="reasons">Modifier mes raisons</button>',
+  when: () => gChips('when', TRIGGERS),
+  then: () => gChips('then', ['Boire un grand verre d’eau', 'Sortir marcher', 'Appeler quelqu’un', 'Apporter ma boisson', 'Partir plus tôt', 'Lancer « J’ai envie de boire »']),
+  plan: () => `<p class="fort">${gPlan() || 'Reviens en arrière pour choisir un moment et une parade.'}</p>`,
+  send: s => `<div class="envois">${s.say(C.total).map((t, n) => `<button data-act="gsend" data-v="${n}">${t}</button>`).join('')}</div><p id="sent" role="status"></p>`,
+  breath: () => '<div class="breath"><span id="gb">Inspire</span></div><p class="fort" id="gn" role="status"></p>',
+};
+const gChips = (name, l) => `<div class="chips">${l.map(t => `<label class="chip"><input type="radio" name="${name}" value="${t}" ${G.f[name] === t ? 'checked' : ''}>${t}</label>`).join('')}</div>`;
+function bedText() {
+  const [h, m] = (G.f.bed || '23:00').split(':').map(Number), t = (h * 60 + m + 1410) % 1440;
+  return `Ce soir, au lit à ${Math.floor(t / 60)} h ${String(t % 60).padStart(2, '0')}`;
+}
+function showGuide() {
+  const g = guideOf(G.id, G.pick), n = g.steps.length;
+  G.i = Math.min(G.i, n - 1);
+  const s = g.steps[G.i], last = G.i === n - 1, first = G.i === 0, done = gDone(), cover = first && g.list;
+  G.t0 = Date.now(); gSave();
+  full(`<div class="party defi"><div class="top"><span>${done ? 'Défi relevé' : `Défi du jour, ${L.XP.quest} XP`}</span><button class="link" data-act="closefull">Fermer</button></div>
+    <div class="pas" role="img" aria-label="Étape ${G.i + 1} sur ${n}">${g.steps.map((_, k) => `<i class="${k <= G.i ? 'on' : ''}"></i>`).join('')}</div>
+    ${first && !cover ? `<p class="quoi">${L.QUESTS[G.id]}</p>` : ''}${drawStep(s, worn())}
+    <div class="dit2"><h2 tabindex="-1">${s.t}</h2>${s.d ? `<p>${s.d}</p>` : ''}${cover ? `<ul>${g.list.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}${s.tool ? TOOLS[s.tool](s) : ''}${s.min ? '<button class="minute" data-act="gtimer"></button>' : ''}</div>
+    <div class="nav2">${first ? (cover ? '<button class="btn alt2" data-act="gother">Autre recette</button>' : '') : '<button class="btn alt2" data-act="gstep" data-v="-1">Retour</button>'}${last ? `<button class="btn sun" data-act="${done ? 'closefull' : 'gdone'}">${done ? 'Fermer' : 'Défi relevé'}</button>` : `<button class="btn sun" data-act="gstep" data-v="1">${cover ? 'Commencer' : 'Suivant'}</button>`}</div>
+    ${done ? '<button class="link" data-act="gundo">Annuler ce défi</button>' : last ? '<span class="link"></span>' : '<button class="link" data-act="gdone">C’est déjà fait</button>'}</div>`);
+  $('#full h2').focus({ preventScroll: true });
+  clearInterval(gTimer); gTimer = setInterval(guideTick, 250); guideTick();
+}
+function guideTick() {
+  if (!$('#full').open || !$('.defi')) return clearInterval(gTimer);
+  const t = $('.minute'), b = $('#gb'), s = guideOf(G.id, G.pick).steps[G.i];
+  if (t) {
+    const mine = G.end && G.on === G.i, left = Math.max(0, Math.ceil((G.end - Date.now()) / 1000));
+    const txt = !mine ? `Lancer ${pl(s.min, 'minute')}` : left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'C’est fini, bravo';
+    if (t.textContent !== txt) t.textContent = txt;
+    t.classList.toggle('on', !!mine); t.disabled = !!mine;
+  }
+  if (b) {
+    const e = (Date.now() - G.t0) / 1000, k = Math.floor(e / 10), txt = k >= 10 ? 'Bravo' : e % 10 < 4 ? 'Inspire' : 'Souffle', c = k >= 10 ? '10 respirations, c’est fait' : `${k + 1} sur 10`;
+    if (b.textContent !== txt) b.textContent = txt;
+    if ($('#gn').textContent !== c) $('#gn').textContent = c;
+    b.parentElement.classList.toggle('fini', k >= 10);
+  }
+}
+function guideStep(v) { G.i = Math.max(0, G.i + +v); showGuide(); }
+function guideOther() { const n = guideOf(G.id, G.pick).recipes; G.pick = (G.pick + 1) % n; G.i = 0; G.end = 0; showGuide(); }
+function guideTimer() { G.end = Date.now() + guideOf(G.id, G.pick).steps[G.i].min * 6e4; G.on = G.i; gSave(); guideTick(); }
+async function guideSend(v) {
+  const text = guideOf(G.id, G.pick).steps[G.i].say(C.total)[v], say = t => { const p = $('#sent'); if (p) p.textContent = t; };
+  try {
+    if (navigator.share) await navigator.share({ text });
+    else { await navigator.clipboard.writeText(text); say('Message copié. Colle-le dans ta messagerie.'); }
+  } catch (e) { if (e.name !== 'AbortError') say('Envoi impossible. Recopie le message à la main.'); }
+}
+function guideDone() {
+  const old = S.days[G.day]?.note || '', plan = gPlan(), add = (G.id === 3 ? G.f.note || '' : G.id === 17 && plan ? `Mon plan. ${plan}` : '').trim();
+  const note = add && !old.includes(add) ? [old, add].filter(Boolean).join('\n') : old;
+  $('#full').close(); G.i = 0; G.end = 0; gSave();
+  celebrate(commit(() => setDay(G.day, { quest: true, note: note.length <= 500 ? note : old })), 'Défi relevé');
+}
+function guideUndo() { $('#full').close(); commit(() => setDay(G.day, { quest: null })); }
+document.addEventListener('input', e => {
+  if (!G || !e.target.closest('.defi') || !e.target.name) return;
+  G.f[e.target.name] = e.target.value;
+  const b = $('#bed'); if (b) b.textContent = bedText();
+});
+
 // --- Sauvegarde ---
 async function exportData() {
   const name = `cordee-${today}.json`, file = new File([JSON.stringify({ ...S, lastExport: today }, null, 1)], name, { type: 'application/json' });
@@ -491,7 +578,7 @@ const ACT = {
   day: daySheet, slip: slipSheet, pending: pendingSheet, close: closeSheet,
   closefull: () => $('#full').close(),
   mood: v => commit(() => setDay(today, { mood: S.days[today]?.mood === +v ? null : +v })),
-  quest: () => celebrate(commit(() => setDay(today, { quest: !S.days[today]?.quest })), 'Défi relevé'),
+  quest: openGuide, gstep: guideStep, gother: guideOther, gtimer: guideTimer, gdone: guideDone, gundo: guideUndo, gsend: guideSend,
   clear: k => { closeSheet(); commit(() => setDay(k, { s: null })); },
   allok: () => { closeSheet(); reward(commit(() => C.pending.forEach(k => setDay(k, { s: 'ok' }))), 'C’est noté'); },
   boulet: () => { taps++; const el = $('.boulet'); el.outerHTML = boulet(C.total); talk(); $('.boulet').focus({ preventScroll: true }); },
@@ -518,9 +605,9 @@ const FORM = {
   intro1: f => { intro = 3; commit(() => saveHabits(f)); $('#view').scrollTop = 0; },
   intro2: f => { commit(s => { saveReasons(f); s.ready = true; }); $('#view').scrollTop = 0; navigator.storage?.persist?.().catch(() => {}); hello(true); },
   settings: f => { commit(() => saveHabits(f)); message('C’est enregistré', 'Tes compteurs sont à jour.'); },
-  reasons: f => { closeSheet(); commit(() => saveReasons(f)); },
+  reasons: f => { closeSheet(); commit(() => saveReasons(f)); if ($('#full').open && $('.defi')) showGuide(); },
   day: (f, el) => { closeSheet(); reward(commit(() => setDay(el.dataset.k, { s: f.get('s'), mood: +f.get('mood') || null, note: f.get('note').trim() })), 'C’est noté'); },
-  slip: f => { closeSheet(); commit(() => setDay(today, { s: 'slip', note: [f.getAll('t').join(', '), f.get('note').trim()].filter(Boolean).join('\n') || S.days[today]?.note })); },
+  slip: f => { closeSheet(); commit(() => setDay(today, { s: 'slip', note: [S.days[today]?.note, f.getAll('t').join(', '), f.get('note').trim()].filter(Boolean).join('\n').slice(0, 500) })); },
   pending: f => { closeSheet(); reward(commit(() => { for (const [k, s] of f) setDay(k, { s }); }), 'C’est noté'); },
 };
 

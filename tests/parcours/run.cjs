@@ -17,6 +17,6 @@ server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? 'Le port 8123 
 server.listen(8123, async () => {
   const want = process.argv.slice(2), pick = l => l.filter(n => !want.length || want.includes(n));
   const ok = await Promise.all(pick(['general', 'meteo', 'bas-ecran', 'message', 'plateformes', 'mise-a-jour', 'boulets', 'jeux']).map(one));
-  for (const n of pick(['victoire'])) ok.push(await one(n)); // minuté : seul
+  for (const n of pick(['defis', 'victoire'])) ok.push(await one(n)); // l’un est lourd, l’autre minuté : chacun seul
   console.log('Captures :', SHOTS); server.close(); process.exit(ok.length && ok.every(Boolean) ? 0 : 1);
 });
