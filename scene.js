@@ -1,6 +1,6 @@
 // Décor de l'écran principal : le grimpeur va d'une étape à la suivante,
 // le paysage change avec l'altitude et l'heure.
-import { daysTo } from './logic.js';
+import { altitude, section } from './logic.js';
 
 const SKIES = {
   matin: { a: '#2a62b8', b: '#8fb6e6', c: '#ffd9b8', orb: '#fff1c9', oy: 250, veil: '' },
@@ -35,24 +35,36 @@ const PROPS = {
   neige: [`<path d="M-20 430 40 380 78 408 120 372 170 400 210 366 240 380V470H-20Z" fill="#c8def5"/>`, rock(40, 500, .6, '#8fa3bd'), rock(345, 462, .5, '#8fa3bd')],
 };
 
-const climber = ([x, y]) => `<g transform="translate(${x} ${y})"><g class="climber">
-  <path d="M19-37 27 1" stroke="#22304a" stroke-width="2.6" stroke-linecap="round"/>
-  <path d="M-4-20-9-2M4-20 10-3" stroke="#22304a" stroke-width="7.5" stroke-linecap="round"/>
-  <path d="M-13-1h9M7-2h9" stroke="#6b3b22" stroke-width="5" stroke-linecap="round"/>
+// Position du grimpeur : done = 0 au départ du tronçon, 1 à son dernier jour, au-delà du drapeau ensuite.
+const T0 = .2, T1 = .8, pos = t => at(T0 + (T1 - T0) * t);
+const place = done => { const [x, y] = pos(done * .86); return `translate(${x} ${y + 8})`; };
+export const progress = (total, s = section(total)) => Math.min(1, (total - s.from) / (s.to - s.from));
+// Fait avancer le grimpeur d'un dessin déjà affiché. step : phase de la foulée, null à l'arrêt.
+export function pose(svg, done, step = null) {
+  svg.querySelector('.me').setAttribute('transform', place(done));
+  const a = step == null ? 0 : Math.sin(step) * 24, [l, r] = svg.querySelectorAll('.leg');
+  l.setAttribute('transform', `rotate(${a} 0 -20)`); r.setAttribute('transform', `rotate(${-a} 0 -20)`);
+  svg.querySelector('.pole').setAttribute('transform', `rotate(${a * .5} 19 -37)`);
+}
+const tent = (x, y) => `<g transform="translate(${x} ${y})"><path d="M-22 4 0-28 22 4Z" fill="#ffc531"/><path d="M0-28 22 4H8Z" fill="#d99a12"/><path d="M-7 4 0-14 7 4Z" fill="#22304a"/></g>`;
+
+const climber = done => `<g class="me" transform="${place(done)}"><g class="climber">
+  <path class="pole" d="M19-37 27 1" stroke="#22304a" stroke-width="2.6" stroke-linecap="round"/>
+  <g class="leg"><path d="M-4-20-9-2" stroke="#22304a" stroke-width="7.5" stroke-linecap="round"/><path d="M-13-1h9" stroke="#6b3b22" stroke-width="5" stroke-linecap="round"/></g>
+  <g class="leg"><path d="M4-20 10-3" stroke="#22304a" stroke-width="7.5" stroke-linecap="round"/><path d="M7-2h9" stroke="#6b3b22" stroke-width="5" stroke-linecap="round"/></g>
   <rect x="-20" y="-46" width="14" height="23" rx="5" fill="#ffc531"/><rect x="-19" y="-51" width="12" height="6" rx="3" fill="#1d7f86"/>
   <rect x="-9" y="-48" width="19" height="31" rx="8" fill="#f04a23"/>
-  <path d="M4-40 18-33" stroke="#c93614" stroke-width="6.5" stroke-linecap="round"/><circle cx="19" cy="-33" r="3.6" fill="#f2bd94"/>
+  <g class="arm"><path d="M4-40 18-33" stroke="#c93614" stroke-width="6.5" stroke-linecap="round"/><circle cx="19" cy="-33" r="3.6" fill="#f2bd94"/></g>
+  <g class="arms"><path d="M-5-42-18-62M7-42 21-62" stroke="#c93614" stroke-width="6.5" stroke-linecap="round"/><circle cx="-19" cy="-65" r="3.8" fill="#f2bd94"/><circle cx="22" cy="-65" r="3.8" fill="#f2bd94"/></g>
   <circle cx="2" cy="-57" r="9.5" fill="#f2bd94"/><path d="M-9-58a11 11 0 0 1 22 0Z" fill="#1d4fc4"/><rect x="-9" y="-60" width="23" height="4.5" rx="2" fill="#fff"/><circle cx="2" cy="-71" r="3.6" fill="#fff"/>
   <circle cx="7" cy="-53" r="1.4" fill="#22304a"/></g></g>`;
 
-export function scene(stats, hour) {
-  const m = moment(hour), k = SKIES[m], alt = stats.altitude;
+export function scene(total, hour) {
+  const s = section(total), m = moment(hour), k = SKIES[m], alt = altitude(s.from);
   const z = ZONES.find(o => alt < o.top);
-  const from = daysTo(stats.waypoint.alt), to = stats.next ? daysTo(stats.next.alt) : from;
-  const span = Math.max(1, to - from), done = stats.next ? Math.min(1, (stats.total - from) / span) : 1;
-  const T0 = .2, T1 = .8, pos = t => at(T0 + (T1 - T0) * t);
-  const t = Math.min(1, (alt - 1008) / 3798), grow = .68 + t * .22, [ex, ey] = pos(1), me = pos(done * .86);
-  const dots = span <= 20 ? Array.from({ length: span - 1 }, (_, i) => { const [x, y] = pos((i + 1) / span * .86); return `<circle cx="${x}" cy="${y + 9}" r="3.4" fill="${i < done * span ? '#f04a23' : '#fff'}"/>`; }).join('') : '';
+  const span = s.to - s.from, done = progress(total, s);
+  const t = Math.min(1, (alt - 1008) / 3798), grow = .68 + t * .22, [ex, ey] = pos(1);
+  const dots = Array.from({ length: span - 1 }, (_, i) => { const [x, y] = pos((i + 1) / span * .86); return `<circle cx="${x}" cy="${y + 9}" r="3.4" fill="${i < done * span ? '#f04a23' : '#fff'}"/>`; }).join('');
   const stars = m === 'nuit' ? Array.from({ length: 34 }, (_, i) => `<circle cx="${i * 97 % 390}" cy="${i * 53 % 250}" r="${i % 4 ? .9 : 1.6}" fill="#fff" opacity="${.4 + i % 3 * .25}"/>`).join('') : '';
   return `<svg viewBox="0 0 390 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
   <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="${k.a}"/><stop offset=".42" stop-color="${k.b}"/><stop offset=".68" stop-color="${k.c}"/></linearGradient></defs>
@@ -71,8 +83,8 @@ export function scene(stats, hour) {
   ${PROPS[z.props].slice(z.props === 'neige' ? 1 : 0).join('')}
   <path d="${curve}" transform="translate(0 9)" fill="none" stroke="${z.path}" stroke-width="10"/>${dots}
   ${k.veil ? `<rect width="390" height="560" y="0" fill="${k.veil}"/>` : ''}
-  <g transform="translate(${ex} ${ey + 6})"><path d="M0 4v-64" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path class="flag" d="M1-60 31-50 1-39Z" fill="#f04a23"/></g>
-  ${climber([me[0], me[1] + 8])}</svg>`;
+  ${s.camp ? tent(ex + 34, ey - 6) : ''}<g transform="translate(${ex} ${ey + 6})"><path d="M0 4v-64" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path class="flag" d="M1-60 31-50 1-39Z" fill="#f04a23"/></g>
+  ${climber(done)}</svg>`;
 }
 
 // --- Objets de collection, 48 × 48 ---

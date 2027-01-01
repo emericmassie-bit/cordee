@@ -55,6 +55,14 @@ button.hold{margin-bottom:5px}.hold i{position:absolute;inset:0;background:#8f24
 label input[type=radio],label input[type=checkbox],.vh{position:absolute;opacity:0;width:1px;height:1px}
 label{position:relative}
 
+#view .hold:disabled{background:var(--soft);color:var(--mute);box-shadow:none;cursor:default}
+.arms{opacity:0}.cheer .arms{opacity:1}.cheer .arm,.cheer .pole{opacity:0}.cheer .climber{animation:jump .42s ease-in-out infinite alternate}@keyframes jump{to{transform:translateY(-13px)}}
+.hero>svg.in{animation:fade .5s both}@keyframes fade{from{opacity:0}}
+.count .pop{animation:pop .5s cubic-bezier(.2,1.6,.4,1);transform-origin:0 100%}
+#skip{position:fixed;inset:0;z-index:5;width:100%;color:#fff;display:flex;align-items:flex-end;justify-content:center;padding-bottom:calc(env(safe-area-inset-bottom) + 24px)}
+#skip span{background:#10203ae0;border-radius:16px;padding:9px 18px;font-size:15px;font-weight:650}
+#skip::before{content:"";position:absolute;inset:0;background:#fff3cf;opacity:0;animation:flash .7s ease-out;pointer-events:none}@keyframes flash{from{opacity:.65}}
+
 /* Autres onglets */
 .head{background:var(--blue);color:#fff;padding:calc(env(safe-area-inset-top) + 16px) 20px 20px}.head h1{font-size:34px;line-height:1.05;font-weight:850}.head p{margin-top:6px;font-weight:600}
 .body{padding:20px 16px 32px;display:grid;gap:28px;max-width:640px;margin:auto}.body section{display:grid;gap:12px}
@@ -78,6 +86,7 @@ label{position:relative}
 .field{display:grid;gap:6px;font-weight:700}.field input,textarea{width:100%;min-height:50px;border-radius:15px;border:2px solid var(--line);background:var(--bg);padding:10px 14px;font-weight:500;-webkit-appearance:none;appearance:none;text-align:left}
 textarea{min-height:84px;resize:none}.field:focus-within input{border-color:var(--bluetext)}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg label{min-height:48px;border-radius:15px;display:grid;place-items:center;background:var(--soft);font-weight:750;cursor:pointer}.seg label:has(:checked){background:var(--ok);color:#fff}.seg label.s:has(:checked){background:var(--hot)}
+.seg label:has(:disabled){opacity:.45;cursor:default}
 .help{background:#0f6b73;color:#fff;border-radius:22px;padding:18px;display:grid;gap:10px}.help a{color:inherit;font-weight:800;min-height:44px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;background:#ffffff26;border-radius:14px;padding:8px 14px;text-decoration:none}
 .list{margin:0;padding-left:20px;display:grid;gap:6px}a{color:var(--bluetext)}
 
@@ -96,5 +105,5 @@ dialog{color:var(--ink);border:0;padding:0;background:var(--bg)}dialog::backdrop
 .wave .time{font-size:60px;font-weight:850;line-height:1;font-variant-numeric:tabular-nums}.wave .link{color:#fff}
 .intro{min-height:100%;display:flex;flex-direction:column}.intro .hero{flex:1 0 250px}.intro .card{padding:22px 20px max(22px,env(safe-area-inset-bottom));gap:16px}.intro h1{font-size:32px;line-height:1.08;font-weight:850}
 .steps{margin:0;padding-left:24px;display:grid;gap:8px;font-weight:600}.steps svg{width:20px;height:20px;vertical-align:-4px;fill:none;stroke:var(--bluetext);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;border:0;padding:0;margin:0;background:none}
+#confetti{position:fixed;z-index:6;inset:0;width:100%;height:100%;pointer-events:none;border:0;padding:0;margin:0;background:none}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.hold.on i{transition:transform .85s linear!important}}

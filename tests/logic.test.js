@@ -82,3 +82,25 @@ test('import : aller-retour et contenus invalides', () => {
   const c = L.sanitize({ v: 1, start: '2999-01-01', perDay: -4, items: ['<b>'], days: { zz: { s: 'ok' }, '2027-01-02': { s: '<i>', mood: 9 } } }, '2027-01-03');
   assert.deepEqual([c.start, c.perDay, c.items, c.days], ['2027-01-03', 2, [], {}]);
 });
+test('validation : le soir même dès 21 h, les jours passés à toute heure', () => {
+  const at = (...a) => new Date(2027, 0, ...a);
+  assert.equal(L.canValidate('2027-01-02', at(2, 20, 59, 59)), false);
+  assert.equal(L.canValidate('2027-01-02', at(2, 21, 0, 0)), true);
+  assert.equal(L.canValidate('2027-01-02', at(2, 23, 59)), true);
+  assert.equal(L.canValidate('2027-01-03', at(3, 0, 1)), false);
+  assert.equal(L.canValidate('2027-01-02', at(3, 0, 1)), true);
+  assert.equal(L.canValidate('2027-01-03', at(2, 22)), false);
+});
+test('tronçons : continus, 7 jours au plus, bornés par les étapes', () => {
+  let prev = L.section(0);
+  assert.equal(prev.from, 0);
+  for (let n = 0; n <= 400; n++) {
+    const s = L.section(n);
+    assert.ok(s.to - s.from >= 1 && s.to - s.from <= 7, `jour ${n}`);
+    if (n < 365) assert.ok(s.from <= n && n < s.to);
+    if (s.from !== prev.from) assert.equal(s.from, prev.to);
+    assert.equal(s.camp, !L.WAYPOINTS.some(w => L.daysTo(w.alt) === s.to), `jour ${n}`);
+    prev = s;
+  }
+  assert.equal(prev.to, 365);
+});

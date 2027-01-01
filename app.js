@@ -1,5 +1,5 @@
 import * as L from './logic.js';
-import { scene, item } from './scene.js';
+import { scene, item, pose, progress } from './scene.js';
 
 const STORE = 'cordee.v1';
 const $ = s => document.querySelector(s);
@@ -45,6 +45,7 @@ const TRIGGERS = ['Stress', 'Fatigue', 'Ennui', 'Soirée', 'Repas', 'Tristesse',
 
 // --- Écrans ---
 function render() {
+  if (stopPlay) stopPlay(); // un nouvel affichage remplace le décor : l'animation se termine ici
   const v = $('#view'), y = v.scrollTop;
   $('#tabs').hidden = !S.ready;
   v.className = S.ready && tab === 'home' ? 'home' : '';
@@ -54,6 +55,11 @@ function render() {
     `<button data-act="tab" data-v="${id}" ${tab === id ? 'aria-current="page"' : ''} class="${id === 'win' && C.chests || id === 'me' && needsBackup() ? 'dot' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg>${n}</button>`).join('');
 }
 
+const waitText = () => {
+  const n = new Date(), min = L.UNLOCK_HOUR * 60 - n.getHours() * 60 - n.getMinutes(), h = Math.floor(min / 60);
+  return `Encore ${h ? `${h} h ${String(min % 60).padStart(2, '0')}` : `${min} min`} pour valider ta journée`;
+};
+const altText = c => `${num(c.altitude)} m${c.next ? `, ${c.next.name} dans ${pl(c.daysToNext, 'jour')}` : ', sommet du mont Blanc'}`;
 function home() {
   const d = S.days[today] || {}, left = L.levelXp(C.level + 1) - C.xp;
   const main = d.s === 'ok'
@@ -61,10 +67,12 @@ function home() {
        <div class="moods" role="group" aria-label="Humeur du jour">${MOODS.map((m, i) => `<button class="face ${d.mood === i + 1 ? 'on' : ''}" aria-pressed="${d.mood === i + 1}" aria-label="${m}" data-act="mood" data-v="${i + 1}">${face(i)}</button>`).join('')}</div>`
     : d.s === 'slip'
       ? `<div class="state"><div>On repart demain</div><button class="link" data-act="day" data-v="${today}">Modifier</button></div><p class="mute">Ton altitude, ton niveau et tes badges n’ont pas bougé.</p>`
-      : `<button class="hold" id="hold"><i></i><span>Journée sobre</span><small>Maintiens appuyé</small></button>`;
-  return `<div class="hero">${scene(C, new Date().getHours())}<div class="over">
+      : L.canValidate(today, new Date())
+        ? '<button class="hold" id="hold"><i></i><span>Journée sobre</span><small>Maintiens appuyé</small></button>'
+        : `<button class="hold" id="locked" disabled><span>Rendez-vous à ${L.UNLOCK_HOUR} h</span><small>${waitText()}</small></button>`;
+  return `<div class="hero">${scene(C.total, new Date().getHours())}<div class="over">
     <button class="lvl" data-act="tab" data-v="win" aria-label="Niveau ${C.level}, rang ${C.rank}. Voir les trophées"><b>${C.level}</b><div><small><span>Rang ${C.rank}</span><span>encore ${num(left)} XP</span></small><div class="bar"><i style="width:${C.levelPct * 100}%"></i></div></div></button>
-    <div class="count"><strong>${C.streak}</strong><span>${C.streak >= 2 ? 'jours' : 'jour'}<br>de suite</span></div></div><p class="alt">${num(C.altitude)} m${C.next ? `, ${C.next.name} dans ${pl(C.daysToNext, 'jour')}` : ', sommet du mont Blanc'}</p></div>
+    <div class="count"><strong>${C.streak}</strong><span>${C.streak >= 2 ? 'jours' : 'jour'}<br>de suite</span></div></div><p class="alt">${altText(C)}</p></div>
   <div class="card">
     ${saveFailed ? '<p class="note" role="alert">Sauvegarde impossible sur ce téléphone. Exporte tes données depuis « Moi ».</p>' : ''}
     ${C.pending.length ? `<button class="note" data-act="pending"><span>${C.pending.length > 1 ? `${C.pending.length} jours à confirmer` : `${day(C.pending[0], { weekday: 'long' })} à confirmer`.replace(/^./, c => c.toUpperCase())}</span><span>Répondre</span></button>` : ''}
@@ -133,7 +141,7 @@ function welcome() {
     2: `<h1>Un jour sobre, un pas vers le sommet</h1><form class="stack" data-form="intro1">${habits()}<button class="btn">Continuer</button></form>`,
     3: `<h1>Pourquoi tu arrêtes ?</h1><p class="mute">L’app te le rappellera quand une envie arrive.</p><form class="stack" data-form="intro2">${reasonChips()}<button class="btn bad">Commencer l’ascension</button></form>`,
   }[intro];
-  return `<div class="intro"><div class="hero">${scene(C, new Date().getHours())}</div><div class="card">${page}</div></div>`;
+  return `<div class="intro"><div class="hero">${scene(0, new Date().getHours())}</div><div class="card">${page}</div></div>`;
 }
 
 // --- Feuilles ---
@@ -142,9 +150,9 @@ const closeSheet = () => $('#sheet').close();
 const full = html => { const d = $('#full'); d.innerHTML = html; if (!d.open) d.showModal(); };
 
 function daySheet(k) {
-  const d = S.days[k] || {};
+  const d = S.days[k] || {}, lock = d.s !== 'ok' && !L.canValidate(k, new Date());
   sheet(`<form class="stack" data-form="day" data-k="${k}"><h2>${day(k).replace(/^./, c => c.toUpperCase())}</h2>
-    <div class="seg"><label><input type="radio" name="s" value="ok" ${d.s === 'ok' ? 'checked' : ''}>Sobre</label><label class="s"><input type="radio" name="s" value="slip" ${d.s === 'slip' ? 'checked' : ''}>J’ai bu</label></div>
+    <div class="seg"><label><input type="radio" name="s" value="ok" ${d.s === 'ok' ? 'checked' : ''} ${lock ? 'disabled' : ''}>Sobre</label><label class="s"><input type="radio" name="s" value="slip" ${d.s === 'slip' ? 'checked' : ''}>J’ai bu</label></div>${lock ? `<p class="mute">« Sobre » se débloque à ${L.UNLOCK_HOUR} h.</p>` : ''}
     <div class="moods">${MOODS.map((m, i) => `<label class="face" title="${m}"><input type="radio" name="mood" value="${i + 1}" aria-label="${m}" ${d.mood === i + 1 ? 'checked' : ''}>${face(i)}</label>`).join('')}</div>
     <label class="field">Note<textarea name="note" maxlength="500">${esc(d.note || '')}</textarea></label>
     <button class="btn">Enregistrer</button>${d.s ? `<button type="button" class="link" data-act="clear" data-v="${k}">Remettre à confirmer</button>` : ''}</form>`);
@@ -158,6 +166,46 @@ const confirmSheet = (title, text, label, act) => sheet(`<div class="stack"><h2>
 const message = (title, text) => sheet(`<div class="stack"><h2>${title}</h2><p>${text}</p><button class="btn" data-act="close">D’accord</button></div>`);
 
 // --- Récompenses ---
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let stopPlay = null;
+// Un jour de plus : feu d'artifice et marche jusqu'au point suivant, puis les gains.
+function reward(b, title, always) {
+  const hero = $('#view .hero');
+  if (C.total <= b.total || tab !== 'home' || calm()) return celebrate(b, title, always);
+  const hour = new Date().getHours(), alt = hero.querySelector('.alt'), count = hero.querySelector('.count strong');
+  const put = (total, cls = '') => {
+    const t = document.createElement('template'); t.innerHTML = scene(total, hour);
+    const old = hero.querySelectorAll(':scope > svg'), s = t.content.firstElementChild;
+    if (cls) { s.classList.add(cls); [...old].at(-1).after(s); setTimeout(() => old.forEach(o => o.remove()), 600); } else old[0].replaceWith(s);
+    return s;
+  };
+  const from = progress(b.total), to = progress(C.total), crossing = L.section(C.total).from > L.section(b.total).from;
+  // Chaque marche : début, fin, durée. Au passage d'un drapeau, on sort puis on entre dans le décor suivant.
+  const legs = crossing ? [[from, 1.32, 1900], [-.38, to, 1300]] : [[from, to, 2200]];
+  const walk = legs.reduce((a, l) => a + l[2], 0), big = C.level > b.level || (C.best > b.best && C.best in L.MILESTONES);
+  let svg = put(b.total), leg = 0, t0 = performance.now(), id = 0, over = 0;
+  count.textContent = b.streak;
+  const skip = Object.assign(document.createElement('button'), { id: 'skip', innerHTML: '<span>Toucher pour passer</span>' });
+  document.body.append(skip);
+  const end = stopPlay = () => {
+    stopPlay = null; cancelAnimationFrame(id); fireworks(0); skip.remove();
+    render(); celebrate(b, title, always);
+  };
+  skip.onclick = end;
+  fireworks(big ? 22 : 12, walk + 700);
+  const frame = now => {
+    const [a, z, ms] = legs[leg], p = Math.min(1, Math.max(0, now - t0) / ms), e = legs.length > 1 ? p : p * p * (3 - 2 * p);
+    const moved = z !== a;
+    pose(svg, a + (z - a) * e, moved && p < 1 ? (now - t0) / 95 : null);
+    const all = Math.min(1, (legs.slice(0, leg).reduce((x, l) => x + l[2], 0) + p * ms) / walk);
+    alt.textContent = all < 1 ? `${num(b.altitude + (C.altitude - b.altitude) * all)} m` : altText(C);
+    if (p === 1 && leg < legs.length - 1) { leg++; t0 = now; svg = put(C.total, 'in'); pose(svg, legs[leg][0]); }
+    else if (p === 1 && !over) { over = now; svg.classList.add('cheer'); count.textContent = C.streak; count.classList.add('pop'); }
+    if (over && now - over > 1300) return end();
+    id = requestAnimationFrame(frame);
+  };
+  id = requestAnimationFrame(frame);
+}
 function celebrate(b, title, always) {
   const g = [], up = C.level > b.level;
   if (C.total > b.total) g.push([pl(C.total - b.total, 'jour') + (C.total - b.total > 1 ? ' sobres' : ' sobre'), `+${(C.total - b.total) * L.XP.day} XP`]);
@@ -169,6 +217,7 @@ function celebrate(b, title, always) {
   for (const [n, x] of Object.entries(L.MILESTONES)) if (C.best >= n && b.best < n) g.push([`Palier ${n} jours`, `+${num(x)} XP`]);
   for (const id of C.badges) if (!b.badges.includes(id)) g.push([`Badge ${L.BADGES.find(x => x.id === id).name}`, `+${L.XP.badge} XP`]);
   if (C.waypoint.alt > b.waypoint.alt) g.push([C.waypoint.name, `${num(C.waypoint.alt)} m`]);
+  else if (C.total > b.total && C.total <= L.YEAR && L.section(C.total).from > L.section(b.total).from) g.push(['Bivouac atteint', `${num(C.altitude)} m`]);
   else if (C.altitude > b.altitude) g.push(['Altitude', `+${num(C.altitude - b.altitude)} m`]);
   if (up) g.push([`Niveau ${C.level}`, C.rank]);
   if (C.chests > b.chests) g.push(['Coffre gagné', 'À ouvrir']);
@@ -187,23 +236,51 @@ function openChest() {
   confetti(code.endsWith('or') || code.endsWith('aurore') ? 180 : 70);
 }
 const canvas = $('#confetti'); // gardé ici : il change de parent
-let bits = [], raf = 0;
+let bits = [], raf = 0, rockets = [];
+const COLORS = ['#ffc531', '#ff6a3d', '#fff', '#3fd6d0', '#8db4ff', '#ff8fb0'];
+// n fusées réparties sur ms millisecondes ; 0 annule celles qui restent à lancer.
+function fireworks(n, ms) {
+  const w = innerWidth, h = innerHeight, now = performance.now();
+  rockets = Array.from({ length: n }, (_, i) => ({ at: now + (i < 3 ? i * 90 : (i / n) * ms), x: w * (.12 + Math.random() * .76), y: h * (.09 + Math.random() * .27), c: COLORS[i % COLORS.length], big: i % 4 === 0 }));
+  if (n) paint();
+}
+function burst(r) {
+  const n = r.big ? 64 : 42, v = r.big ? 7.5 : 5.5;
+  for (let i = 0; i < n; i++) { const a = i / n * 6.283, q = v * (i % 3 ? 1 : .55) * (.9 + Math.random() * .2); bits.push({ spark: 1, x: r.x, y: r.y, a: Math.cos(a) * q, b: Math.sin(a) * q, life: 1, c: i % 3 ? r.c : '#fff' }); }
+}
 function confetti(n) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (calm()) return;
+  const w = innerWidth, h = innerHeight;
+  for (let i = 0; i < n; i++) bits.push({ x: w / 2, y: h * .42, a: (Math.random() - .5) * 15, b: -Math.random() * 15 - 3, r: Math.random() * 6, c: COLORS[i % COLORS.length], s: 5 + Math.random() * 7 });
+  paint();
+}
+function paint() {
   const c = canvas, x = c.getContext('2d'), w = innerWidth, h = innerHeight, r = Math.min(2, devicePixelRatio);
   // Une boîte modale passe au-dessus de tout : le canevas doit être dedans pour rester visible.
   ($('#full').open ? $('#full') : document.body).append(c);
   c.width = w * r; c.height = h * r;
-  const col = ['#ffc531', '#f04a23', '#fff', '#3bb0b0', '#8db4ff'];
-  for (let i = 0; i < n; i++) bits.push({ x: w / 2, y: h * .42, a: (Math.random() - .5) * 15, b: -Math.random() * 15 - 3, r: Math.random() * 6, c: col[i % 5], s: 5 + Math.random() * 7 });
   cancelAnimationFrame(raf);
   let last = performance.now();
   (function step(now) {
     const d = Math.min(3, Math.max(0, (now - last) / 16.7)); last = now;
     x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h);
-    for (const p of bits) { p.b += .42 * d; p.x += p.a * d; p.y += p.b * d; p.r += .15 * d; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); }
-    bits = bits.filter(p => p.y < h + 20);
-    if (bits.length) raf = requestAnimationFrame(step);
+    x.lineCap = 'round';
+    rockets = rockets.filter(k => {
+      const p = (now - k.at) / 480;
+      if (p >= 1) { burst(k); return false; }
+      if (p > 0) { const y = h * .62 + (k.y - h * .62) * (1 - (1 - p) ** 2); x.strokeStyle = k.c; x.lineWidth = 3; x.beginPath(); x.moveTo(k.x, y); x.lineTo(k.x, y + 26 * (1 - p) + 6); x.stroke(); }
+      return true;
+    });
+    for (const p of bits) {
+      if (p.spark) {
+        p.a *= .955 ** d; p.b = p.b * .955 ** d + .07 * d; p.x += p.a * d; p.y += p.b * d; p.life -= .017 * d;
+        x.globalAlpha = Math.max(0, Math.min(1, p.life * 1.6)); x.strokeStyle = p.c; x.lineWidth = 2.6; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x - p.a * 2.6, p.y - p.b * 2.6); x.stroke(); x.globalAlpha = 1;
+        continue;
+      }
+      p.b += .42 * d; p.x += p.a * d; p.y += p.b * d; p.r += .15 * d; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore();
+    }
+    bits = bits.filter(p => p.y < h + 20 && !(p.life <= 0));
+    if (bits.length || rockets.length) raf = requestAnimationFrame(step);
   })(last);
 }
 
@@ -259,7 +336,7 @@ const ACT = {
   mood: v => commit(() => setDay(today, { mood: S.days[today]?.mood === +v ? null : +v })),
   quest: () => celebrate(commit(() => setDay(today, { quest: !S.days[today]?.quest })), 'Défi relevé'),
   clear: k => { closeSheet(); commit(() => setDay(k, { s: null })); },
-  allok: () => { closeSheet(); celebrate(commit(() => C.pending.forEach(k => setDay(k, { s: 'ok' }))), 'C’est noté'); },
+  allok: () => { closeSheet(); reward(commit(() => C.pending.forEach(k => setDay(k, { s: 'ok' }))), 'C’est noté'); },
   chest: openChest, wave: startWave,
   waved: () => celebrate(commit(s => s.urges.push(today)), 'Tu as tenu', true),
   reasons: () => sheet(`<form class="stack" data-form="reasons"><h2>Mes raisons</h2>${reasonChips()}<button class="btn">Enregistrer</button></form>`),
@@ -280,9 +357,9 @@ const FORM = {
   intro2: f => { commit(s => { saveReasons(f); s.ready = true; }); $('#view').scrollTop = 0; navigator.storage?.persist?.().catch(() => {}); if (C.pending.length) pendingSheet(); },
   settings: f => { commit(() => saveHabits(f)); message('C’est enregistré', 'Tes compteurs sont à jour.'); },
   reasons: f => { closeSheet(); commit(() => saveReasons(f)); },
-  day: (f, el) => { closeSheet(); celebrate(commit(() => setDay(el.dataset.k, { s: f.get('s'), mood: +f.get('mood') || null, note: f.get('note').trim() })), 'C’est noté'); },
+  day: (f, el) => { closeSheet(); reward(commit(() => setDay(el.dataset.k, { s: f.get('s'), mood: +f.get('mood') || null, note: f.get('note').trim() })), 'C’est noté'); },
   slip: f => { closeSheet(); commit(() => setDay(today, { s: 'slip', note: [f.getAll('t').join(', '), f.get('note').trim()].filter(Boolean).join('\n') || S.days[today]?.note })); },
-  pending: f => { closeSheet(); celebrate(commit(() => { for (const [k, s] of f) setDay(k, { s }); }), 'C’est noté'); },
+  pending: f => { closeSheet(); reward(commit(() => { for (const [k, s] of f) setDay(k, { s }); }), 'C’est noté'); },
 };
 
 document.addEventListener('click', e => {
@@ -297,7 +374,7 @@ document.addEventListener('change', e => { if (e.target.id === 'file' && e.targe
 document.addEventListener('contextmenu', e => { if (e.target.closest('#hold')) e.preventDefault(); });
 
 let holding = 0;
-const validate = () => { refreshDay(); if (!S.days[today]?.s) celebrate(commit(() => setDay(today, { s: 'ok' })), 'Premier jour de la série', true); };
+const validate = () => { refreshDay(); if (!S.days[today]?.s && L.canValidate(today, new Date())) reward(commit(() => setDay(today, { s: 'ok' })), 'Premier jour de la série', true); };
 document.addEventListener('pointerdown', e => {
   const h = e.target.closest('#hold');
   if (!h) return;
@@ -314,9 +391,17 @@ function refreshDay() {
   if (S.ready && !$('#sheet').open) render();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshDay(); if (S.ready && tab === 'home' && !$('#sheet').open) render(); } });
-setInterval(refreshDay, 30000);
+setInterval(() => {
+  refreshDay();
+  const b = $('#locked');
+  if (!b) return;
+  if (L.canValidate(today, new Date())) render(); else b.querySelector('small').textContent = waitText();
+}, 1000);
 addEventListener('storage', e => { if (e.key === STORE) { S = load(); C = L.compute(S, today); render(); } });
 
 render();
 if (S.ready && C.pending.length) pendingSheet();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
+  // Une app installée reste longtemps ouverte en arrière-plan : on cherche la mise à jour à chaque retour.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+}).catch(() => {});

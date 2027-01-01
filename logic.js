@@ -4,6 +4,7 @@
 export const DEFAULT_START = '2027-01-01';
 export const SUMMIT = 4806, BASE = 1008, YEAR = 365;
 export const XP = { day: 100, quest: 30, urge: 40, badge: 50 };
+export const UNLOCK_HOUR = 21; // une journée ne se valide que le soir, ou plus tard
 export const URGES_PER_DAY = 3; // envies récompensées par jour
 
 export const MILESTONES = { 3: 50, 7: 150, 14: 250, 30: 500, 60: 750, 90: 1000, 180: 2000, 365: 5000 };
@@ -84,6 +85,18 @@ export const daysTo = alt => {
   for (let n = 0; n <= YEAR; n++) if (altitude(n) >= alt) return n;
   return YEAR;
 };
+// Tronçon affiché à l'écran : 7 jours au plus, pour qu'un jour soit toujours un pas visible.
+// Les longues étapes sont coupées par des bivouacs (camp: true).
+export function section(total) {
+  const n = Math.min(total, YEAR - 1), i = WAYPOINTS.findLastIndex(w => daysTo(w.alt) <= n);
+  const from = daysTo(WAYPOINTS[i].alt), len = daysTo(WAYPOINTS[i + 1].alt) - from, parts = Math.ceil(len / 7);
+  const edge = k => from + Math.round(k * len / parts);
+  let k = 0;
+  while (edge(k + 1) <= n) k++;
+  return { from: edge(k), to: edge(k + 1), camp: k + 1 < parts };
+}
+// Le jour même : à partir de 21 h. Un jour passé : à toute heure.
+export const canValidate = (k, now) => k < key(now) || (k === key(now) && now.getHours() >= UNLOCK_HOUR);
 // XP cumulée nécessaire pour atteindre un niveau : 0, 150, 450, 900, 1500…
 export const levelXp = n => 75 * n * (n - 1);
 export const rankOf = level => RANKS[Math.min(RANKS.length - 1, Math.floor((level - 1) / 3))];
