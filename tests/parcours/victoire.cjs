@@ -7,7 +7,7 @@ const { chromium, devices } = require('playwright'); const assert = require('ass
     const c = await b.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, locale: 'fr-FR', timezoneId: 'Europe/Paris', serviceWorkers: 'block', ...opt }); const p = await c.newPage(); p.setDefaultTimeout(4000);
     p.on('pageerror', e => errs.push(e.message)); await p.clock.install({ time: new Date(time) });
     await p.addInitScript(n => { if (localStorage['cordee.v1']) return; const o = {}; for (let i = 0; i < n; i++) { const t = new Date(Date.UTC(2027, 0, 1 + i)); o[t.toISOString().slice(0, 10)] = { s: 'ok' }; } localStorage['cordee.v1'] = JSON.stringify({ v: 1, ready: true, start: '2027-01-01', perDay: 2, price: 3, days: o, items: [], urges: [] }); }, n);
-    await p.goto('http://localhost:8123/'); return p;
+    await p.goto('http://localhost:8123/'); await p.clock.pauseAt(new Date(+new Date(time) + 2000)); return p; // figée : les captures ne consomment pas de temps
   };
   const hold = async p => { const r = await p.locator('#hold').boundingBox(); await p.mouse.move(r.x + 90, r.y + 30); await p.mouse.down(); await p.clock.runFor(870); await p.mouse.up(); };
   const x = p => p.evaluate(() => +[...document.querySelectorAll('.hero>svg .me')].at(-1).getAttribute('transform').match(/\(([-\d.]+)/)[1]);

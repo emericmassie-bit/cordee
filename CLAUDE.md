@@ -14,6 +14,7 @@ Si une demande relève d'un autre sujet, dis-le en une phrase ; traite-la si la 
 - `logic.js` : règles du jeu, pures et testées (`compute`, `sanitize`, `newState`, `platform`…)
 - `app.js` : écrans et actions (`ACT` pour les clics, `FORM` pour les formulaires), boîtes `sheet()` et `full()`
 - `scene.js` : dessins SVG ; `ciel.js` : soleil et météo Open-Meteo ; `messages.js` : message du jour et sources
+- `boulets.js` : les Boulets, bouteilles satiriques (personnages, phrases, dessins)
 - `sw.js` : hors ligne et livraison des mises à jour ; `style.css` : clair et sombre
 
 ## Règles décidées
@@ -22,6 +23,7 @@ Si une demande relève d'un autre sujet, dis-le en une phrase ; traite-la si la 
 - Un écart remet la série à zéro, mais garde niveau, badges et altitude.
 - Données seulement sur le téléphone : pas de compte, pas de mesure d'audience. Seul appel externe : la météo, avec une position arrondie.
 - L'encadré « Besoin d'aide » (sevrage, 15, 112, Alcool Info Service) reste dans « Moi ».
+- Les Boulets : on se moque de l'alcool et de ses arguments, jamais des gens. Ni marque, ni dessin appétissant, ni promesse de santé. Absents les jours d'écart et de « J'ai envie de boire » ; masquables dans « Moi ».
 - Messages : une citation est recopiée mot pour mot d'une page réellement lue, avec auteur et lien ; traduite, elle est marquée. Un fait médical ou chiffré a une source et reste prudent. Ne jamais inventer une citation. Contrôle : `node tests/citations.mjs DOSSIER`.
 
 ## Pièges connus

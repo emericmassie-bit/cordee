@@ -86,7 +86,7 @@ export function platform(ua, touchPoints = 0) {
 }
 export const newState = today => ({
   v: 1, ready: false, start: today < DEFAULT_START ? today : DEFAULT_START,
-  perDay: 2, price: 3, reasons: [], days: {}, urges: [], items: [], lastExport: null, place: null,
+  perDay: 2, price: 3, reasons: [], days: {}, urges: [], items: [], lastExport: null, place: null, fun: true,
 });
 
 export const altitude = total => Math.round(BASE + (SUMMIT - BASE) * Math.min(1, total / YEAR) ** 0.7);
@@ -174,6 +174,7 @@ export function sanitize(raw, today) {
   out.items = [...new Set(list(raw.items))].filter(i => ids.has(i));
   out.lastExport = isKey(raw.lastExport) ? raw.lastExport : null;
   out.place = cleanPlace(raw.place);
+  out.fun = raw.fun !== false;
   for (const [k, d] of Object.entries(raw.days)) {
     if (!isKey(k) || !d || typeof d !== 'object') continue;
     const e = {};

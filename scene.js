@@ -26,6 +26,9 @@ const ZONES = [
   { top: 9999, back: '#a9c8ea', ground: '#e8f2fd', edge: '#ffffff', path: '#9fc0e4', props: 'neige' },
 ];
 
+// Numéro du décor affiché, de 0 (vallée) à 4 (neige).
+export const zoneOf = total => ZONES.findIndex(o => altitude(section(total).from) < o.top);
+
 // Courbe du sol (Bézier cubique) et point à la position t.
 const P = [[-20, 452], [110, 446], [200, 366], [410, 330]];
 const at = t => [0, 1].map(i => (1 - t) ** 3 * P[0][i] + 3 * (1 - t) ** 2 * t * P[1][i] + 3 * (1 - t) * t * t * P[2][i] + t ** 3 * P[3][i]);
@@ -88,7 +91,7 @@ const bolt = '<path class="bolt" d="M120 150 92 214h22l-16 52 46-68h-24l20-48Z" 
 // sky : { el, rising } du soleil ; wx : météo ou null ; wind en km/h.
 export function scene(total, { sky, wx = null, wind = 0 }) {
   const s = section(total), k = skyOf(sky, wx), cover = wx?.clouds || 0, alt = altitude(s.from);
-  const z = ZONES.find(o => alt < o.top);
+  const z = ZONES[zoneOf(total)];
   const span = s.to - s.from, done = progress(total, s);
   const t = Math.min(1, (alt - 1008) / 3798), grow = .68 + t * .22, [ex, ey] = pos(1);
   const dots = Array.from({ length: span - 1 }, (_, i) => { const [x, y] = pos((i + 1) / span * .86); return `<circle cx="${x}" cy="${y + 9}" r="3.4" fill="${i < done * span ? '#f04a23' : '#fff'}"/>`; }).join('');

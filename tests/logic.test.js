@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../logic.js';
 import * as M from '../ciel.js';
+import { BOULETS, bouletOf, lineOf, shapeOf } from '../boulets.js';
+import { zoneOf } from '../scene.js';
 import { MESSAGES, SOURCES, messageOf } from '../messages.js';
 
 const make = (start, marks, extra = {}) => {
@@ -153,4 +155,21 @@ test('consignes selon le navigateur', () => {
     ['inapp', I + 'Mobile/15E148 Instagram 360.0.0.30 (iPhone15,2; iOS 18_5; fr_FR)', 5],
     ['inapp', I + 'Mobile/22F76 [FBAN/MessengerLiteForiOS;FBAV/490.0]', 5],
   ]) assert.equal(L.platform(ua, touch), want, ua);
+});
+test('Boulets : pas deux jours de suite, tous présents, fatigue selon le décor', () => {
+  const ks = Array.from({ length: 49 }, (_, i) => L.addDays('2027-01-01', i)), ids = ks.map(k => bouletOf(k).id);
+  ids.forEach((id, i) => assert.notEqual(id, ids[i + 1]));
+  assert.equal(new Set(ids).size, BOULETS.length);
+  assert.equal(new Set(ks.filter((_, i) => i % 7 === 0).map(k => bouletOf(k).id)).size, BOULETS.length, 'varie pour un même jour de la semaine');
+  assert.deepEqual([0, 20, 70, 300, 365].map(n => shapeOf(zoneOf(n))), [0, 0, 1, 2, 2]);
+  for (const b of BOULETS) b.lines.forEach((l, s) => {
+    assert.equal(new Set(l.map((_, i) => lineOf(b, s, i, '2027-01-01'))).size, l.length); assert.equal(lineOf(b, s, l.length, '2027-01-01'), null);
+    for (const t of l) { assert.ok(t.length <= 60, t); assert.ok(!t.includes("'"), t); }
+  });
+});
+test('réglage Boulets : actif par défaut, y compris pour une ancienne sauvegarde', () => {
+  const old = { v: 1, start: '2027-01-01', days: {} };
+  assert.equal(L.sanitize(old, '2027-01-02').fun, true);
+  assert.equal(L.sanitize({ ...old, fun: false }, '2027-01-02').fun, false);
+  assert.equal(L.sanitize({ ...old, fun: 'x' }, '2027-01-02').fun, true);
 });

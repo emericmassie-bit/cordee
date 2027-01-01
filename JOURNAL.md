@@ -11,6 +11,7 @@ Une ligne par mise en ligne, la plus récente en haut. Chaque conversation la co
 ## Versions
 | Version | Date | Contenu |
 |---|---|---|
+| cordee-9 | 2027-01-01 | Les Boulets : chaque jour, une bouteille ridicule tente de suivre l'ascension ; masquables dans « Moi » |
 | cordee-8 | 2027-01-01 | Premier écran adapté à Android, iPhone, navigateurs intégrés et ordinateur ; bouton « Installer » |
 | cordee-7 | 2027-01-01 | iPhone : bande du bas à la couleur de l'écran, hauteur remesurée en continu |
 | cordee-6 | 2027-01-01 | iPhone : plus aucun contenu dans la bande non dessinée |

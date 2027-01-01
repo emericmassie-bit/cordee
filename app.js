@@ -1,6 +1,7 @@
 import * as L from './logic.js';
 import * as M from './ciel.js';
-import { scene, item, pose, progress } from './scene.js';
+import { scene, item, pose, progress, zoneOf } from './scene.js';
+import { bouletOf, lineOf, shapeOf, drawBoulet } from './boulets.js';
 import { messageOf, SOURCES } from './messages.js';
 
 const STORE = 'cordee.v1';
@@ -114,6 +115,19 @@ const waitText = () => {
   return `Encore ${h ? `${h} h ${String(min % 60).padStart(2, '0')}` : `${min} min`} pour valider ta journée`;
 };
 const altText = c => `${num(c.altitude)} m${c.next ? `, ${c.next.name} dans ${pl(c.daysToNext, 'jour')}` : ', sommet du mont Blanc'}`;
+// Le Boulet du jour : présent tant que la journée n'est pas notée, chassé par la validation.
+// Sa bulle prend la place de l'altitude pendant 7 secondes, pour ne jamais cacher le grimpeur.
+let taps = 0, talkEnd = 0, talkTimer = 0;
+function talk() {
+  talkEnd = Date.now() + 7000; clearTimeout(talkTimer);
+  $('.low')?.classList.toggle('parle', bouletShown());
+  talkTimer = setTimeout(() => $('.low')?.classList.remove('parle'), 7000);
+}
+const bouletShown = () => S.fun && !S.days[today]?.s;
+function boulet(total, say) {
+  const b = bouletOf(today), shape = shapeOf(zoneOf(total)), line = say || lineOf(b, shape, taps, today);
+  return `<button class="boulet ${say ? 'fuit' : progress(total) < .36 ? 'etroit' : ''}" data-act="boulet" aria-label="${b.name}${line ? ` : ${line}` : ' boude'}"><span><b>${b.name}</b>${line || '(boude)'}</span>${drawBoulet(b, shape, !line)}</button>`;
+}
 function home() {
   const d = S.days[today] || {}, left = L.levelXp(C.level + 1) - C.xp;
   const main = d.s === 'ok'
@@ -127,7 +141,7 @@ function home() {
   return `<div class="hero">${scene(C.total, env())}<div class="over">
     <button class="lvl" data-act="tab" data-v="win" aria-label="Niveau ${C.level}, rang ${C.rank}. Voir les trophées"><b>${C.level}</b><div><small><span>Rang ${C.rank}</span><span>encore ${num(left)} XP</span></small><div class="bar"><i style="width:${C.levelPct * 100}%"></i></div></div></button>
     <div class="count"><strong>${C.streak}</strong><span>${C.streak >= 2 ? 'jours' : 'jour'}<br>de suite</span></div>
-    <button class="meteo" data-act="place" aria-label="Météo : ${wxText()}. Changer de ville"><span id="wx">${wxText()}</span></button><button class="meteo" data-act="mot"><span>Message du jour</span></button></div><p class="alt">${altText(C)}</p></div>
+    <button class="meteo" data-act="place" aria-label="Météo : ${wxText()}. Changer de ville"><span id="wx">${wxText()}</span></button><button class="meteo" data-act="mot"><span>Message du jour</span></button></div><div class="low ${bouletShown() && Date.now() < talkEnd ? 'parle' : ''}">${bouletShown() ? boulet(C.total) : ''}<p class="alt">${altText(C)}</p></div></div>
   <div class="card">
     ${saveFailed ? '<p class="note" role="alert">Sauvegarde impossible sur ce téléphone. Exporte tes données depuis « Moi ».</p>' : ''}
     ${C.pending.length ? `<button class="note" data-act="pending"><span>${C.pending.length > 1 ? `${C.pending.length} jours à confirmer` : `${day(C.pending[0], { weekday: 'long' })} à confirmer`.replace(/^./, c => c.toUpperCase())}</span><span>Répondre</span></button>` : ''}
@@ -182,6 +196,7 @@ function me() {
     <p class="small mute">Pour en savoir plus : <a href="https://www.alcool-info-service.fr" target="_blank" rel="noopener">alcool-info-service.fr</a></p></section>
   <section><h2>Ciel et météo</h2><p>${S.place ? `Le décor suit le soleil et la météo de <b>${esc(S.place.name)}</b>.` : 'Choisis ta ville : le décor suivra son soleil et sa météo.'}</p><button class="btn alt2" data-act="place">${S.place ? 'Changer de ville' : 'Choisir ma ville'}</button>
     <p class="small mute">Pour la météo, seule une position arrondie à 10 km environ est envoyée à <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, qui fournit les données.</p></section>
+  <section><h2>Les Boulets</h2><p>${S.fun ? 'Chaque jour, une bouteille ridicule essaie de te suivre. Si en voir te gêne, masque-les.' : 'Les bouteilles ridicules sont masquées.'}</p><button class="btn alt2" data-act="fun">${S.fun ? 'Masquer les Boulets' : 'Afficher les Boulets'}</button></section>
   <section><h2>Réglages</h2><form class="stack" data-form="settings">${habits()}<button class="btn alt2">Enregistrer</button></form></section>
   <section><h2>Rappel du soir</h2><p>Une app web ne peut pas t’envoyer de rappel toute seule. ${device === 'ios' ? 'Dans l’app Rappels de l’iPhone, crée' : 'Dans ton app de rappels ou ton agenda, crée'} « Valider ma journée » et répète-le chaque jour à l’heure qui te va.</p></section>
   <section><h2>Mes données</h2><p class="mute">${device === 'ios' ? 'Supprimer l’icône de l’écran d’accueil efface tout.' : 'Effacer les données de ton navigateur efface aussi tes jours.'} ${S.lastExport ? `Dernière sauvegarde le ${day(S.lastExport, { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Aucune sauvegarde pour l’instant.'}</p>
@@ -233,7 +248,7 @@ function hello(ask) {
   try { localStorage.setItem(MSTORE, today); } catch { /* voir plus haut */ }
   showMot();
 }
-$('#full').addEventListener('close', () => { if (afterMot) { afterMot = false; if (C.pending.length) pendingSheet(); } });
+$('#full').addEventListener('close', () => { if (afterMot) talk(); if (afterMot) { afterMot = false; if (C.pending.length) pendingSheet(); } });
 
 function daySheet(k) {
   const d = S.days[k] || {}, lock = d.s !== 'ok' && !L.canValidate(k, new Date());
@@ -281,6 +296,7 @@ function reward(b, title, always) {
     if (cls) { s.classList.add(cls); [...old].at(-1).after(s); setTimeout(() => old.forEach(o => o.remove()), 600); } else old[0].replaceWith(s);
     return s;
   };
+  if (S.fun) { hero.querySelector('.boulet')?.remove(); hero.querySelector('.low').insertAdjacentHTML('afterbegin', boulet(b.total, 'Attends-moi !')); }
   const from = progress(b.total), to = progress(C.total), crossing = L.section(C.total).from > L.section(b.total).from;
   // Chaque marche : début, fin, durée. Au passage d'un drapeau, on sort puis on entre dans le décor suivant.
   const legs = crossing ? [[from, 1.32, 1900], [-.38, to, 1300]] : [[from, to, 2200]];
@@ -439,6 +455,8 @@ const ACT = {
   quest: () => celebrate(commit(() => setDay(today, { quest: !S.days[today]?.quest })), 'Défi relevé'),
   clear: k => { closeSheet(); commit(() => setDay(k, { s: null })); },
   allok: () => { closeSheet(); reward(commit(() => C.pending.forEach(k => setDay(k, { s: 'ok' }))), 'C’est noté'); },
+  boulet: () => { taps++; const el = $('.boulet'); el.outerHTML = boulet(C.total); talk(); $('.boulet').focus({ preventScroll: true }); },
+  fun: () => commit(s => { s.fun = !s.fun; }),
   chest: openChest, wave: startWave, mot: showMot, install, copylink: copyLink,
   place: placeSheet, locate, noplace: () => setPlace(null), town: i => { const { name, lat, lon } = found[i]; setPlace({ name, lat, lon }); },
   waved: () => celebrate(commit(s => s.urges.push(today)), 'Tu as tenu', true),
@@ -491,10 +509,10 @@ function refreshDay() {
   const k = L.key(new Date());
   if (k === today) return;
   if (month === today.slice(0, 7)) month = k.slice(0, 7);
-  today = k; C = L.compute(S, today);
+  today = k; taps = 0; C = L.compute(S, today);
   if (S.ready && !$('#sheet').open) render();
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { fitScreen(); refreshDay(); loadWeather(); if (S.ready && tab === 'home' && !$('#sheet').open) render(); hello(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { fitScreen(); refreshDay(); loadWeather(); talk(); if (S.ready && tab === 'home' && !$('#sheet').open) render(); hello(); } });
 setInterval(() => {
   fitScreen(); refreshDay(); loadWeather(); // iOS change parfois la hauteur sans prévenir
   if (Date.now() - skyAt > 12e4) refreshSky();
@@ -524,7 +542,7 @@ function fitScreen() {
 fitScreen();
 addEventListener('resize', fitScreen);
 
-render(); loadWeather();
+render(); loadWeather(); talk();
 hello(true);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
   // Une app installée reste longtemps ouverte en arrière-plan : on cherche la mise à jour à chaque retour.

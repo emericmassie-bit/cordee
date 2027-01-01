@@ -35,7 +35,7 @@ nav .dot::after{content:"";position:absolute;top:3px;left:calc(50% + 11px);width
 .count{display:flex;align-items:flex-end;gap:12px;margin-top:14px}
 .count strong{font-size:104px;line-height:.86;font-weight:850;letter-spacing:-4px;font-variant-numeric:tabular-nums}
 .count span{font-size:19px;line-height:1.15;font-weight:750;padding-bottom:3px}
-.hero .alt{position:absolute;left:16px;bottom:36px;max-width:calc(100% - 32px);padding:7px 14px;border-radius:16px;background:#10203ae0;font-size:15px;font-weight:650}
+.low{position:absolute;left:16px;right:8px;bottom:32px;min-height:38px;display:flex;align-items:flex-end;pointer-events:none}.hero .alt{max-width:calc(100% - 72px);transition:opacity .3s;padding:7px 14px;border-radius:16px;background:#10203ae0;font-size:15px;font-weight:650}
 .hero .over::before{content:"";position:absolute;inset:0 0 -50px;background:linear-gradient(100deg,#0a1f6080,#0a1f6047 60%,#0a1f6014);-webkit-mask-image:linear-gradient(#000 60%,#0000);mask-image:linear-gradient(#000 60%,#0000);pointer-events:none}.over>*{position:relative}
 .climber{animation:bob 2.4s ease-in-out infinite;transform-origin:0 0}.cloud{animation:drift 26s ease-in-out infinite alternate}
 @keyframes bob{50%{transform:translateY(-2.5px) rotate(-1.5deg)}}@keyframes drift{to{transform:translateX(70px)}}
@@ -72,6 +72,14 @@ label{position:relative}
 #skip{position:fixed;inset:0;z-index:5;width:100%;color:#fff;display:flex;align-items:flex-end;justify-content:center;padding-bottom:calc(var(--sb) + 24px)}
 #skip span{background:#10203ae0;border-radius:16px;padding:9px 18px;font-size:15px;font-weight:650}
 #skip::before{content:"";position:absolute;inset:0;background:#fff3cf;opacity:0;animation:flash .7s ease-out;pointer-events:none}@keyframes flash{from{opacity:.65}}
+
+/* Les Boulets */
+.boulet{position:absolute;right:0;bottom:0;pointer-events:auto;text-align:left}.boulet svg{display:block;width:62px;height:84px;overflow:visible;transform-origin:50% 100%;animation:wob 1.9s ease-in-out infinite}@keyframes wob{50%{transform:rotate(4deg)}}
+.boulet span{position:absolute;right:69px;bottom:0;width:max-content;max-width:min(290px,calc(100vw - 93px));background:#fff;color:#10203a;border-radius:16px 16px 3px 16px;padding:6px 12px;font-size:15px;line-height:1.22;font-weight:600;opacity:0;pointer-events:none;transition:opacity .3s}.boulet b{display:block;font-size:13px;color:#a32a0c}
+.boulet.etroit span{max-width:calc(65vw - 77px)} /* le grimpeur est en bas à gauche */
+.parle .boulet span,.boulet.fuit span{opacity:1}.parle .alt{opacity:0}
+.fuit{pointer-events:none}.fuit svg{animation:roll 2.3s linear both}.fuit span{animation:gone 1.2s both}@keyframes gone{75%{opacity:1}to{opacity:0}}
+@keyframes roll{12%{transform:translate(-14px,-12px)}24%{transform:translate(-28px,0)}36%{transform:translate(-42px,-12px)}46%{transform:translate(-54px,0)}56%{transform:translate(-58px,4px) rotate(80deg)}to{transform:translate(150px,10px) rotate(800deg)}}
 
 /* Autres onglets */
 .head{background:var(--blue);color:#fff;padding:calc(env(safe-area-inset-top) + 16px) 20px 20px}.head h1{font-size:34px;line-height:1.05;font-weight:850}.head p{margin-top:6px;font-weight:600}
