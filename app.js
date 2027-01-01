@@ -473,16 +473,17 @@ setInterval(() => {
 addEventListener('storage', e => { if (e.key === STORE) { S = load(); C = L.compute(S, today); render(); } });
 
 // App installée sur iPhone : la page peut s'arrêter avant le bas de l'écran, d'exactement la hauteur
-// de la barre d'état. On ne corrige que ce cas précis.
+// de la barre d'état (bug WebKit 313800). On ne signale que ce cas précis au style.
 function fitScreen() {
-  const root = document.documentElement.style;
-  root.removeProperty('--gap');
-  if (!installed() || innerWidth > innerHeight) return;
-  const probe = Object.assign(document.createElement('div'), { style: 'position:fixed;visibility:hidden;height:env(safe-area-inset-top)' });
-  document.body.append(probe);
-  const bar = probe.offsetHeight, gap = screen.height - document.body.getBoundingClientRect().height;
-  probe.remove();
-  if (bar > 0 && Math.abs(gap - bar) <= 6) root.setProperty('--gap', `${gap}px`);
+  let short = false;
+  if (installed() && innerWidth < innerHeight) {
+    const probe = Object.assign(document.createElement('div'), { style: 'position:fixed;visibility:hidden;height:env(safe-area-inset-top)' });
+    document.body.append(probe);
+    const bar = probe.offsetHeight;
+    probe.remove();
+    short = bar > 0 && Math.abs(screen.height - document.body.getBoundingClientRect().height - bar) <= 6;
+  }
+  document.documentElement.classList.toggle('short', short);
 }
 fitScreen();
 addEventListener('resize', fitScreen);
