@@ -440,7 +440,7 @@ function refreshDay() {
   today = k; C = L.compute(S, today);
   if (S.ready && !$('#sheet').open) render();
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshDay(); loadWeather(); if (S.ready && tab === 'home' && !$('#sheet').open) render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { fitScreen(); refreshDay(); loadWeather(); if (S.ready && tab === 'home' && !$('#sheet').open) render(); } });
 setInterval(() => {
   refreshDay(); loadWeather();
   if (Date.now() - skyAt > 12e4) refreshSky();
@@ -449,6 +449,21 @@ setInterval(() => {
   if (L.canValidate(today, new Date())) render(); else b.querySelector('small').textContent = waitText();
 }, 1000);
 addEventListener('storage', e => { if (e.key === STORE) { S = load(); C = L.compute(S, today); render(); } });
+
+// App installée sur iPhone : la page peut s'arrêter avant le bas de l'écran, d'exactement la hauteur
+// de la barre d'état. On ne corrige que ce cas précis.
+function fitScreen() {
+  const root = document.documentElement.style;
+  root.removeProperty('--gap');
+  if (!installed() || innerWidth > innerHeight) return;
+  const probe = Object.assign(document.createElement('div'), { style: 'position:fixed;visibility:hidden;height:env(safe-area-inset-top)' });
+  document.body.append(probe);
+  const bar = probe.offsetHeight, gap = screen.height - document.body.getBoundingClientRect().height;
+  probe.remove();
+  if (bar > 0 && Math.abs(gap - bar) <= 6) root.setProperty('--gap', `${gap}px`);
+}
+fitScreen();
+addEventListener('resize', fitScreen);
 
 render(); loadWeather();
 if (S.ready && C.pending.length) pendingSheet();
