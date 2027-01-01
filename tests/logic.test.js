@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from '../logic.js';
+
+const make = (start, marks, extra = {}) => {
+  const st = { ...L.newState(start), start, ...extra };
+  [...marks].forEach((c, i) => { if (c !== '.') st.days[L.addDays(start, i)] = { s: c === 'o' ? 'ok' : 'slip' }; });
+  return st;
+};
+const end = (start, marks) => L.addDays(start, marks.length - 1);
+const run = (start, marks, extra) => L.compute(make(start, marks, extra), end(start, marks));
+
+test('premier jour', () => {
+  const a = L.compute(make('2027-01-01', ''), '2027-01-01');
+  assert.deepEqual([a.streak, a.total, a.pending.length, a.level], [0, 0, 0, 1]);
+  const b = run('2027-01-01', 'o');
+  assert.deepEqual([b.streak, b.xp, b.level, b.badges], [1, 150, 2, ['t1']]);
+});
+test('un oubli ne casse pas la série, un écart oui', () => {
+  const a = run('2027-01-01', 'oo.oo');
+  assert.equal(a.streak, 4); assert.deepEqual(a.pending, ['2027-01-03']);
+  const b = run('2027-01-01', 'oooxo');
+  assert.deepEqual([b.streak, b.best, b.total, b.slips, b.comebacks], [1, 3, 4, 1, 1]);
+});
+test('un écart garde niveau, badges et altitude', () => {
+  const a = run('2027-01-01', 'ooooooo'), b = run('2027-01-01', 'ooooooox');
+  for (const k of ['xp', 'level', 'badges', 'altitude', 'total', 'best', 'chests']) assert.deepEqual(a[k], b[k], k);
+  assert.equal(b.streak, 0);
+});
+test('corriger le passé recalcule tout', () => {
+  const st = make('2027-01-01', 'ooxoo');
+  st.days['2027-01-03'].s = 'ok';
+  assert.equal(L.compute(st, '2027-01-05').streak, 5);
+});
+test('dates : bissextile, changement d’heure, minuit', () => {
+  assert.equal(L.addDays('2028-02-28', 1), '2028-02-29');
+  assert.equal(L.addDays('2027-03-27', 1), '2027-03-28');
+  assert.equal(L.addDays('2027-03-28', 1), '2027-03-29');
+  assert.equal(L.addDays('2027-10-31', 1), '2027-11-01');
+  assert.equal(L.key(new Date(2027, 0, 1, 23, 59, 59)), '2027-01-01');
+  assert.equal(L.key(new Date(2027, 0, 2, 0, 0, 1)), '2027-01-02');
+  assert.equal(L.isKey('2027-02-30'), false);
+  assert.equal(run('2027-01-01', 'o'.repeat(365)).total, 365);
+});
+test('paliers et coffres', () => {
+  assert.equal(run('2027-01-01', 'oo').xp, 200 + 100 - 50);
+  assert.equal(run('2027-01-04', 'ooo').xp, 300 + 50 + 2 * 50);
+  assert.equal(run('2027-01-01', 'o'.repeat(6)).chests, 0);
+  assert.equal(run('2027-01-01', 'o'.repeat(14)).chests, 2);
+  assert.equal(run('2027-01-01', 'o'.repeat(14), { items: ['sapin:or'] }).chests, 1);
+});
+test('le palier d’une série n’est payé qu’une fois', () => {
+  const a = run('2027-01-04', 'ooo'), b = run('2027-01-04', 'oooxooo');
+  assert.equal(b.xp - a.xp, 3 * 100 + 2 * 50); // 3 jours + badges « Repartir » et « Week-end clair »
+});
+test('ascension : départ, sommet, toujours croissante', () => {
+  assert.equal(L.altitude(0), L.BASE); assert.equal(L.altitude(365), L.SUMMIT); assert.equal(L.altitude(900), L.SUMMIT);
+  for (let n = 1; n <= 365; n++) assert.ok(L.altitude(n) > L.altitude(n - 1));
+  const s = run('2027-01-01', 'o'.repeat(365));
+  assert.equal(s.next, null); assert.equal(s.waypoint.name, 'Mont Blanc');
+});
+test('week-ends et envies plafonnées', () => {
+  assert.equal(run('2027-01-01', 'ooo').weekends, 1);
+  assert.equal(run('2027-01-03', 'o').weekends, 0);
+  const u = Array(10).fill('2027-01-01');
+  const a = run('2027-01-01', 'o', { urges: u });
+  assert.equal(a.urges, 10); assert.equal(a.xp, 100 + 3 * 40 + 3 * 50);
+});
+test('52 objets uniques puis plus rien', () => {
+  const o = [];
+  for (let i = 0; i < 52; i++) o.push(L.drawItem(o));
+  assert.equal(new Set(o).size, 52); assert.equal(L.drawItem(o), null);
+});
+test('les défis ne se répètent pas sur 21 jours', () => {
+  const q = Array.from({ length: 21 }, (_, i) => L.questOf(L.addDays('2027-01-01', i)));
+  assert.equal(new Set(q).size, 21);
+});
+test('import : aller-retour et contenus invalides', () => {
+  const st = make('2027-01-01', 'oxo', { ready: true, reasons: ['Dormir'] });
+  assert.deepEqual(L.sanitize(JSON.parse(JSON.stringify(st)), '2027-01-03'), st);
+  for (const bad of [null, 3, [], {}, { v: 2, start: '2027-01-01', days: {} }, { v: 1, start: 'x', days: {} }]) assert.equal(L.sanitize(bad, '2027-01-03'), null);
+  const c = L.sanitize({ v: 1, start: '2999-01-01', perDay: -4, items: ['<b>'], days: { zz: { s: 'ok' }, '2027-01-02': { s: '<i>', mood: 9 } } }, '2027-01-03');
+  assert.deepEqual([c.start, c.perDay, c.items, c.days], ['2027-01-03', 2, [], {}]);
+});

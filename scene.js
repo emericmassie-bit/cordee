@@ -1,0 +1,94 @@
+// Décor de l'écran principal : le grimpeur va d'une étape à la suivante,
+// le paysage change avec l'altitude et l'heure.
+import { daysTo } from './logic.js';
+
+const SKIES = {
+  matin: { a: '#2a62b8', b: '#8fb6e6', c: '#ffd9b8', orb: '#fff1c9', oy: 250, veil: '' },
+  jour: { a: '#1857d6', b: '#4f93f2', c: '#bfe0ff', orb: '#fff6d6', oy: 84, veil: '' },
+  soir: { a: '#33306f', b: '#a5527c', c: '#ffab73', orb: '#ffe0a1', oy: 268, veil: '#40205a33' },
+  nuit: { a: '#070f2e', b: '#14296b', c: '#35589e', orb: '#eef3ff', oy: 84, veil: '#07123a80' },
+};
+export const moment = h => (h < 6 || h >= 21 ? 'nuit' : h < 10 ? 'matin' : h < 18 ? 'jour' : 'soir');
+
+const ZONES = [
+  { top: 1130, back: '#4f9a5b', ground: '#79c257', edge: '#a4dd74', path: '#f4e3b8', props: 'vallee' },
+  { top: 1800, back: '#256a4b', ground: '#3f9157', edge: '#69b46b', path: '#ecd9aa', props: 'foret' },
+  { top: 2372, back: '#6d9c5c', ground: '#9dbd57', edge: '#c9dc7c', path: '#f6ecc8', props: 'alpage' },
+  { top: 3835, back: '#5f6f86', ground: '#8492a6', edge: '#b4bfcd', path: '#e9edf2', props: 'roche' },
+  { top: 9999, back: '#a9c8ea', ground: '#e8f2fd', edge: '#ffffff', path: '#9fc0e4', props: 'neige' },
+];
+
+// Courbe du sol (Bézier cubique) et point à la position t.
+const P = [[-20, 452], [110, 446], [200, 366], [410, 330]];
+const at = t => [0, 1].map(i => (1 - t) ** 3 * P[0][i] + 3 * (1 - t) ** 2 * t * P[1][i] + 3 * (1 - t) * t * t * P[2][i] + t ** 3 * P[3][i]);
+const curve = `M${P[0]} C${P[1]} ${P[2]} ${P[3]}`;
+
+const tree = (x, y, s, c = '#1f6b47', d = '#17543a') => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-3" y="-8" width="6" height="12" fill="#6b4630"/><path d="M0-62 18-34H10L24-8H-24L-10-34H-18Z" fill="${c}"/><path d="M0-62 18-34H10L24-8H0Z" fill="${d}"/></g>`;
+const rock = (x, y, s, c = '#6f7d92') => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-26 6-18-14 2-24 22-10 28 6Z" fill="${c}"/><path d="M2-24 22-10 28 6H6Z" fill="#0002"/></g>`;
+const chalet = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-26" y="-26" width="52" height="28" fill="#8a5636"/><rect x="-26" y="-8" width="52" height="10" fill="#efe6d8"/><path d="M-36-24 0-50 36-24Z" fill="#5b3524"/><path d="M-36-24 0-50 4-47-28-22Z" fill="#fff"/><rect x="-16" y="-21" width="10" height="9" fill="#ffd873"/><rect x="6" y="-21" width="10" height="9" fill="#ffd873"/></g>`;
+const flower = (x, y, c) => `<path d="M${x} ${y}v-9" stroke="#4c7a35" stroke-width="2"/><circle cx="${x}" cy="${y - 11}" r="4" fill="${c}"/>`;
+const PROPS = {
+  vallee: [chalet(66, 402, 1), chalet(140, 384, .7), tree(20, 418, .9), tree(108, 398, .7), tree(190, 372, .6), tree(345, 352, .7), flower(50, 500, '#fff'), flower(250, 470, '#ffcf3f'), flower(330, 450, '#fff')],
+  foret: [...[12, 44, 78, 112, 150, 186, 222, 356, 384].map((x, i) => tree(x, 428 - x * .27, .85 + (i * 7 % 5) * .12)), tree(30, 530, 1.5, '#1a5b3d', '#12452e'), tree(360, 486, 1.4, '#1a5b3d', '#12452e')],
+  alpage: [rock(60, 420, .7, '#8f9a92'), rock(200, 368, .5, '#8f9a92'), tree(120, 402, .5), ...[30, 90, 150, 215, 270, 340].map((x, i) => flower(x, 500 - x * .12 + (i % 2) * 14, ['#ff6b8b', '#fff', '#3558d8'][i % 3]))],
+  roche: [rock(40, 434, 1.3), rock(150, 400, .9), rock(215, 372, .7), rock(360, 350, 1.1), rock(70, 510, 1, '#75839a'), rock(300, 470, 1.2, '#75839a')],
+  neige: [`<path d="M-20 430 40 380 78 408 120 372 170 400 210 366 240 380V470H-20Z" fill="#c8def5"/>`, rock(40, 500, .6, '#8fa3bd'), rock(345, 462, .5, '#8fa3bd')],
+};
+
+const climber = ([x, y]) => `<g transform="translate(${x} ${y})"><g class="climber">
+  <path d="M19-37 27 1" stroke="#22304a" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M-4-20-9-2M4-20 10-3" stroke="#22304a" stroke-width="7.5" stroke-linecap="round"/>
+  <path d="M-13-1h9M7-2h9" stroke="#6b3b22" stroke-width="5" stroke-linecap="round"/>
+  <rect x="-20" y="-46" width="14" height="23" rx="5" fill="#ffc531"/><rect x="-19" y="-51" width="12" height="6" rx="3" fill="#1d7f86"/>
+  <rect x="-9" y="-48" width="19" height="31" rx="8" fill="#f04a23"/>
+  <path d="M4-40 18-33" stroke="#c93614" stroke-width="6.5" stroke-linecap="round"/><circle cx="19" cy="-33" r="3.6" fill="#f2bd94"/>
+  <circle cx="2" cy="-57" r="9.5" fill="#f2bd94"/><path d="M-9-58a11 11 0 0 1 22 0Z" fill="#1d4fc4"/><rect x="-9" y="-60" width="23" height="4.5" rx="2" fill="#fff"/><circle cx="2" cy="-71" r="3.6" fill="#fff"/>
+  <circle cx="7" cy="-53" r="1.4" fill="#22304a"/></g></g>`;
+
+export function scene(stats, hour) {
+  const m = moment(hour), k = SKIES[m], alt = stats.altitude;
+  const z = ZONES.find(o => alt < o.top);
+  const from = daysTo(stats.waypoint.alt), to = stats.next ? daysTo(stats.next.alt) : from;
+  const span = Math.max(1, to - from), done = stats.next ? Math.min(1, (stats.total - from) / span) : 1;
+  const T0 = .2, T1 = .8, pos = t => at(T0 + (T1 - T0) * t);
+  const t = Math.min(1, (alt - 1008) / 3798), grow = .68 + t * .22, [ex, ey] = pos(1), me = pos(done * .86);
+  const dots = span <= 20 ? Array.from({ length: span - 1 }, (_, i) => { const [x, y] = pos((i + 1) / span * .86); return `<circle cx="${x}" cy="${y + 9}" r="3.4" fill="${i < done * span ? '#f04a23' : '#fff'}"/>`; }).join('') : '';
+  const stars = m === 'nuit' ? Array.from({ length: 34 }, (_, i) => `<circle cx="${i * 97 % 390}" cy="${i * 53 % 250}" r="${i % 4 ? .9 : 1.6}" fill="#fff" opacity="${.4 + i % 3 * .25}"/>`).join('') : '';
+  return `<svg viewBox="0 0 390 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="${k.a}"/><stop offset=".42" stop-color="${k.b}"/><stop offset=".68" stop-color="${k.c}"/></linearGradient></defs>
+  <rect y="-600" width="390" height="601" fill="${k.a}"/><rect width="390" height="560" fill="url(#sky)"/>${stars}
+  <circle cx="326" cy="${k.oy}" r="46" fill="${k.orb}" opacity=".16"/><circle cx="326" cy="${k.oy}" r="25" fill="${k.orb}"/>
+  <g transform="translate(262 408) scale(${grow})">
+    <path d="M-300 20-214-92-176-62-118-142-84-112-20-206 8-188 52-132 84-148 150-62 186-84 290 20Z" fill="#dcebfb"/>
+    <path d="M-20-206 8-188 52-132 84-148 150-62 186-84 290 20H60L24-58 34-98 2-132Z" fill="#8fb0d8"/>
+    <path d="M-118-142-84-112-70-60-96-20-60 20H-150L-122-50Z" fill="#a9c5e6"/><path d="M-214-92-176-62-184-20-160 20H-240L-206-40Z" fill="#a9c5e6"/>
+    <path d="M-300 20-240-40-206-22-160-52-110-6-58-44-6-2 50-40 104-4 160-34 214-8 290 20V60H-300Z" fill="#5b7fb4"/>
+  </g>
+  <g class="cloud" fill="#fff" opacity="${m === 'nuit' ? .12 : .6}"><path d="M20 300a13 13 0 0 1 20-12 20 20 0 0 1 37 2 12 12 0 0 1 9 22H24a9 9 0 0 1-4-12Z"/></g>
+  <path d="M-10 400C60 340 130 380 200 346S330 330 400 300V560H-10Z" fill="${z.back}"/>
+  ${PROPS[z.props].slice(0, z.props === 'neige' ? 1 : 0).join('')}
+  <path d="${curve} V560H-20Z" fill="${z.ground}"/><path d="${curve}" fill="none" stroke="${z.edge}" stroke-width="5"/>
+  ${PROPS[z.props].slice(z.props === 'neige' ? 1 : 0).join('')}
+  <path d="${curve}" transform="translate(0 9)" fill="none" stroke="${z.path}" stroke-width="10"/>${dots}
+  ${k.veil ? `<rect width="390" height="560" y="0" fill="${k.veil}"/>` : ''}
+  <g transform="translate(${ex} ${ey + 6})"><path d="M0 4v-64" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path class="flag" d="M1-60 31-50 1-39Z" fill="#f04a23"/></g>
+  ${climber([me[0], me[1] + 8])}</svg>`;
+}
+
+// --- Objets de collection, 48 × 48 ---
+const O = {
+  gentiane: '<path d="M24 46V26" stroke="#3b8a4b" stroke-width="3"/><path d="M24 38c-8 0-10-5-10-7 6 0 10 3 10 7Zm0 0c8 0 10-5 10-7-6 0-10 3-10 7Z" fill="#3b8a4b"/><path d="M15 10l5 4 4-8 4 8 5-4-3 14c-1 5-11 5-12 0Z" fill="#2748c9"/><path d="M24 6l4 8 5-4-3 14c-1 2-3 4-6 4Z" fill="#1a318f"/>',
+  edelweiss: `${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<ellipse cx="24" cy="12" rx="5" ry="10" fill="#fff" stroke="#b9c6d3" transform="rotate(${a} 24 24)"/>`).join('')}<circle cx="24" cy="24" r="7" fill="#f4c83a"/><circle cx="24" cy="24" r="2.5" fill="#c8941a"/>`,
+  sapin: '<rect x="21" y="36" width="6" height="9" fill="#6b4630"/><path d="M24 4 34 18H30L40 37H8L18 18H14Z" fill="#257a50"/><path d="M24 4 34 18H30L40 37H24Z" fill="#195a3a"/>',
+  marmotte: '<ellipse cx="24" cy="33" rx="13" ry="13" fill="#9a6a42"/><ellipse cx="24" cy="36" rx="7" ry="9" fill="#dcb98d"/><circle cx="15" cy="9" r="3.5" fill="#7d5231"/><circle cx="33" cy="9" r="3.5" fill="#7d5231"/><ellipse cx="24" cy="16" rx="12" ry="10" fill="#9a6a42"/><circle cx="19" cy="14" r="1.8" fill="#1c1c1c"/><circle cx="29" cy="14" r="1.8" fill="#1c1c1c"/><ellipse cx="24" cy="18" rx="2.6" ry="1.9" fill="#1c1c1c"/><rect x="21.500" y="20.500" width="5" height="5" rx="1" fill="#fff"/>',
+  bouquetin: '<path d="M18 18C12 14 8 8 11 2M30 18c6-4 10-10 7-16" fill="none" stroke="#5c4634" stroke-width="5" stroke-linecap="round"/><path d="M12 20 18 17h12l6 3-5 4-2 15c-1 6-9 6-10 0l-2-15Z" fill="#b58a5f"/><path d="M20 38h8c0 6-8 6-8 0Z" fill="#6f5038"/><circle cx="19.500" cy="25" r="1.700" fill="#1c1c1c"/><circle cx="28.500" cy="25" r="1.700" fill="#1c1c1c"/>',
+  chocard: '<path d="M6 30c4-12 14-16 22-14 2-7 12-8 13 0l-3 3c0 12-9 18-19 16L8 42Z" fill="#1d2433"/><path d="M14 28c6-6 13-5 16-3-3 8-10 10-16 3Z" fill="#3b465e"/><path d="M40 14l7 2-7 3Z" fill="#ffc531"/><circle cx="35.500" cy="15" r="1.600" fill="#fff"/><path d="M22 35v9M27 34v10" stroke="#e2401b" stroke-width="2.500"/>',
+  gourde: '<rect x="19" y="3" width="10" height="7" rx="2" fill="#22304a"/><rect x="13" y="10" width="22" height="35" rx="8" fill="#1d7f86"/><path d="M24 10h3a8 8 0 0 1 8 8v19a8 8 0 0 1-8 8h-3Z" fill="#145d63"/><path d="M13 32l7-8 5 5 4-4 6 7Z" fill="#fff"/>',
+  lanterne: '<path d="M16 12a8 8 0 0 1 16 0" fill="none" stroke="#22304a" stroke-width="3"/><rect x="13" y="12" width="22" height="6" rx="2" fill="#22304a"/><rect x="15" y="18" width="18" height="20" fill="#ffe9a3"/><path d="M24 21c5 6 4 13 0 13s-5-7 0-13Z" fill="#f04a23"/><path d="M15 18v20M33 18v20" stroke="#22304a" stroke-width="3"/><rect x="11" y="38" width="26" height="6" rx="2" fill="#22304a"/>',
+  boussole: '<circle cx="24" cy="25" r="19" fill="#22304a"/><circle cx="24" cy="25" r="15" fill="#fff"/><path d="M33 16 27 28 21 22Z" fill="#e2401b"/><path d="M15 34l6-12 6 6Z" fill="#22304a"/><rect x="21" y="1" width="6" height="6" rx="2" fill="#22304a"/>',
+  piolet: '<path d="M14 45 31 11" stroke="#a46a3c" stroke-width="4.500" stroke-linecap="round"/><path d="M10 12C20 3 34 3 44 18 36 12 28 11 22 14l-4 4Z" fill="#5d6c83"/><path d="M14 45l-3 3" stroke="#5d6c83" stroke-width="4"/>',
+  mousqueton: '<path d="M17 5h12c8 0 10 7 7 13l-9 21c-3 6-13 6-14-2V14c0-5 0-9 4-9Z" fill="none" stroke="#e2401b" stroke-width="5"/><path d="M13 18v15" stroke="#22304a" stroke-width="6"/>',
+  cristal: '<path d="M17 44 11 20 18 6l8 12-1 26Z" fill="#8fd6f2"/><path d="M18 6l8 12-1 26H19Z" fill="#4fa9d8"/><path d="M25 44l3-24 7-8 5 12-6 20Z" fill="#c5edfb"/><path d="M35 12l5 12-6 20h-3Z" fill="#6cc0e6"/>',
+  refuge: '<rect x="9" y="22" width="30" height="21" fill="#8a5636"/><path d="M4 24 24 6 44 24Z" fill="#a3271a"/><path d="M4 24 24 6l3 3-17 15Z" fill="#fff"/><rect x="20" y="30" width="8" height="13" fill="#4b2c1b"/><rect x="12" y="28" width="6" height="6" fill="#ffd873"/><rect x="30" y="28" width="6" height="6" fill="#ffd873"/>',
+};
+export const item = id => `<svg viewBox="0 0 48 48" aria-hidden="true">${O[id]}</svg>`;
