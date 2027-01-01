@@ -77,6 +77,13 @@ export const addDays = (k, n) => { const d = toDate(k); d.setDate(d.getDate() + 
 export const isKey = k => typeof k === 'string' && /^\d{4}-\d\d-\d\d$/.test(k) && k >= '2000-01-01' && key(toDate(k)) === k;
 export const dayNumber = k => { const [y, m, d] = k.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); };
 
+// Navigateur de la personne, pour lui donner les bonnes consignes d'installation.
+// inapp : page ouverte dans Messenger, Instagram… (ni installation, ni conservation sûre des jours).
+export function platform(ua, touchPoints = 0) {
+  if (/FBAN|FBAV|FB_IAB|Instagram|Snapchat|LinkedInApp|BytedanceWebview|musical_ly|TikTok|Twitter|\bLine\/|; wv\)/i.test(ua)) return 'inapp';
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)) return 'ios'; // un iPad se présente comme un Mac
+  return /Android/.test(ua) ? 'android' : 'desktop';
+}
 export const newState = today => ({
   v: 1, ready: false, start: today < DEFAULT_START ? today : DEFAULT_START,
   perDay: 2, price: 3, reasons: [], days: {}, urges: [], items: [], lastExport: null, place: null,

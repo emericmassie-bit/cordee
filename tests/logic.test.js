@@ -139,3 +139,18 @@ test('message du jour : pas de répétition, sources présentes, calculs justes'
   const i = MESSAGES.findIndex(m => m.text.includes('{verres365}'));
   assert.match(messageOf(i, 2, 3).text, /730 verres/);
 });
+test('consignes selon le navigateur', () => {
+  const A = 'Mozilla/5.0 (Linux; Android 14; ', I = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ', mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15';
+  for (const [want, ua, touch] of [
+    ['android', A + 'K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36', 5],
+    ['android', A + 'K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/27.0 Chrome/125.0.0.0 Mobile Safari/537.36', 5],
+    ['android', 'Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0', 5],
+    ['ios', I + 'Version/18.5 Mobile/15E148 Safari/604.1', 5],
+    ['ios', I + 'CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1', 5],
+    ['ios', mac, 5], ['desktop', mac, 0],
+    ['desktop', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', 10],
+    ['inapp', A + 'SM-S911B Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 [FB_IAB/Orca-Android;FBAV/485.0;]', 5],
+    ['inapp', I + 'Mobile/15E148 Instagram 360.0.0.30 (iPhone15,2; iOS 18_5; fr_FR)', 5],
+    ['inapp', I + 'Mobile/22F76 [FBAN/MessengerLiteForiOS;FBAV/490.0]', 5],
+  ]) assert.equal(L.platform(ua, touch), want, ua);
+});

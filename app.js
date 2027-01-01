@@ -12,6 +12,30 @@ const euro = n => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR'
 const day = (k, o = { weekday: 'long', day: 'numeric', month: 'long' }) => L.toDate(k).toLocaleDateString('fr-FR', o);
 const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 
+const device = L.platform(navigator.userAgent, navigator.maxTouchPoints);
+
+// --- Installation : Android et ordinateur la proposent par un événement, l'iPhone seulement par son menu ---
+let installer = null, justInstalled = false;
+const showInstall = () => document.querySelectorAll('[data-can]').forEach(x => { x.hidden = (x.dataset.can === 'yes') !== !!installer; });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; showInstall(); });
+addEventListener('appinstalled', () => {
+  installer = null; justInstalled = true; showInstall();
+  if (!S.ready) { intro = 1; render(); } else message('Cordée est installée', 'Ouvre-la maintenant depuis son icône. Tes jours y sont déjà.');
+});
+async function install() {
+  const e = installer;
+  if (!e) return;
+  installer = null; // une demande ne sert qu'une fois
+  try { await e.prompt(); await e.userChoice; } catch { /* les consignes prennent le relais */ }
+  showInstall();
+}
+const link = location.origin + location.pathname;
+async function copyLink() {
+  let ok = true;
+  try { await navigator.clipboard.writeText(link); } catch { ok = false; }
+  const p = $('#copied'); if (p) p.textContent = ok ? 'Lien copié. Colle-le dans ton navigateur.' : 'Copie impossible. Recopie l’adresse ci-dessus.';
+}
+
 // --- État ---
 let today = L.key(new Date()), tab = 'home', month = today.slice(0, 7), intro = 0, saveFailed = false;
 let S = load(), C = L.compute(S, today);
@@ -148,6 +172,7 @@ function win() {
 function me() {
   return `<header class="head"><h1>Moi</h1><p>Tes jours restent sur ce téléphone</p></header><div class="body">
   ${needsBackup() ? '<button class="note" data-act="export"><span>Pense à sauvegarder tes données</span><span>Exporter</span></button>' : ''}
+  ${installed() ? '' : `<button class="btn" data-act="install" data-can="yes" ${installer ? '' : 'hidden'}>Installer Cordée</button>`}
   <section><h2>Mes raisons</h2>${S.reasons.length ? `<div class="chips">${S.reasons.map(r => `<span class="chip">${esc(r)}</span>`).join('')}</div>` : '<p class="mute">Elles s’affichent quand une envie arrive.</p>'}<button class="btn alt2" data-act="reasons">Modifier mes raisons</button></section>
   <section class="help"><h2>Besoin d’aide</h2><p>Quand on buvait tous les jours, l’arrêt peut provoquer un sevrage, surtout les premiers jours.</p>
     <ul class="list"><li><b>Sueurs, tremblements, forte anxiété :</b> parles-en vite à un médecin.</li><li><b>Confusion, hallucinations, convulsions :</b> appelle le 15 ou le 112 tout de suite.</li></ul>
@@ -158,8 +183,8 @@ function me() {
   <section><h2>Ciel et météo</h2><p>${S.place ? `Le décor suit le soleil et la météo de <b>${esc(S.place.name)}</b>.` : 'Choisis ta ville : le décor suivra son soleil et sa météo.'}</p><button class="btn alt2" data-act="place">${S.place ? 'Changer de ville' : 'Choisir ma ville'}</button>
     <p class="small mute">Pour la météo, seule une position arrondie à 10 km environ est envoyée à <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, qui fournit les données.</p></section>
   <section><h2>Réglages</h2><form class="stack" data-form="settings">${habits()}<button class="btn alt2">Enregistrer</button></form></section>
-  <section><h2>Rappel du soir</h2><p>Une app web ne peut pas t’envoyer de rappel toute seule. Dans l’app Rappels de l’iPhone, crée « Valider ma journée » et répète-le chaque jour à l’heure qui te va.</p></section>
-  <section><h2>Mes données</h2><p class="mute">Supprimer l’icône de l’écran d’accueil efface tout. ${S.lastExport ? `Dernière sauvegarde le ${day(S.lastExport, { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Aucune sauvegarde pour l’instant.'}</p>
+  <section><h2>Rappel du soir</h2><p>Une app web ne peut pas t’envoyer de rappel toute seule. ${device === 'ios' ? 'Dans l’app Rappels de l’iPhone, crée' : 'Dans ton app de rappels ou ton agenda, crée'} « Valider ma journée » et répète-le chaque jour à l’heure qui te va.</p></section>
+  <section><h2>Mes données</h2><p class="mute">${device === 'ios' ? 'Supprimer l’icône de l’écran d’accueil efface tout.' : 'Effacer les données de ton navigateur efface aussi tes jours.'} ${S.lastExport ? `Dernière sauvegarde le ${day(S.lastExport, { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Aucune sauvegarde pour l’instant.'}</p>
     <div class="two"><button class="btn alt2" data-act="export">Exporter</button><button class="btn alt2" data-act="import">Importer</button></div><input class="vh" type="file" id="file" accept=".json,application/json" tabindex="-1" aria-hidden="true"><button class="link" data-act="wipe">Tout effacer</button></section></div>`;
 }
 const habits = () => `<label class="field">Premier jour sans alcool<input type="date" name="start" required max="${today}" min="2000-01-01" value="${S.start}"></label>
@@ -167,10 +192,17 @@ const habits = () => `<label class="field">Premier jour sans alcool<input type="
 const reasonChips = () => `<div class="chips">${[...new Set([...REASONS, ...S.reasons])].map(r => `<label class="chip"><input type="checkbox" name="r" value="${esc(r)}" ${S.reasons.includes(r) ? 'checked' : ''}>${esc(r)}</label>`).join('')}</div><label class="field">Une autre raison<input name="other" maxlength="120" autocomplete="off"></label>`;
 
 function welcome() {
-  if (!intro) intro = installed() ? 2 : 1;
+  if (!intro) intro = installed() || device === 'desktop' ? 2 : 1;
   const share = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>';
+  const skip = '<button class="btn alt2" data-act="intro" data-v="2">Continuer sans installer</button>';
+  const first = justInstalled ? '<h1>Cordée est installée</h1><p>Ouvre-la maintenant depuis son icône, sur ton écran d’accueil.</p><button class="link" data-act="intro" data-v="2">Continuer ici</button>' : {
+    android: `<h1>Installe Cordée</h1><p class="mute">Elle s’ouvrira comme une app, même sans connexion.</p><button class="btn bad" data-act="install" data-can="yes" ${installer ? '' : 'hidden'}>Installer Cordée</button>
+      <ol class="steps" data-can="no" ${installer ? 'hidden' : ''}><li>Ouvre le menu de ton navigateur</li><li>Choisis « Installer » ou « Ajouter à l’écran d’accueil »</li><li>Ouvre Cordée depuis son icône</li></ol>${skip}`,
+    inapp: `<h1>Ouvre Cordée dans ton navigateur</h1><p>Tu es dans le navigateur d’une autre app : tes jours risquent de ne pas y être conservés.</p><p class="url">${esc(link)}</p><button class="btn bad" data-act="copylink">Copier le lien</button><p id="copied" class="mute" role="status"></p><button class="link" data-act="intro" data-v="2">Continuer quand même</button>`,
+    ios: `<h1>Installe Cordée d’abord</h1><p class="mute">Tes jours sont enregistrés dans l’app installée, pas dans Safari.</p><ol class="steps"><li>Touche Partager ${share} dans Safari</li><li>Choisis « Sur l’écran d’accueil »</li><li>Ouvre Cordée depuis son icône</li></ol><button class="link" data-act="intro" data-v="2">Continuer dans le navigateur</button>`,
+  }[device];
   const page = {
-    1: `<h1>Installe Cordée d’abord</h1><p class="mute">Tes jours sont enregistrés dans l’app installée, pas dans Safari.</p><ol class="steps"><li>Touche Partager ${share} dans Safari</li><li>Choisis « Sur l’écran d’accueil »</li><li>Ouvre Cordée depuis son icône</li></ol><button class="link" data-act="intro" data-v="2">Continuer dans le navigateur</button>`,
+    1: first,
     2: `<h1>Un jour sobre, un pas vers le sommet</h1><form class="stack" data-form="intro1">${habits()}<button class="btn">Continuer</button></form>`,
     3: `<h1>Pourquoi tu arrêtes ?</h1><p class="mute">L’app te le rappellera quand une envie arrive.</p><form class="stack" data-form="intro2">${reasonChips()}<button class="btn bad">Commencer l’ascension</button></form>`,
   }[intro];
@@ -407,7 +439,7 @@ const ACT = {
   quest: () => celebrate(commit(() => setDay(today, { quest: !S.days[today]?.quest })), 'Défi relevé'),
   clear: k => { closeSheet(); commit(() => setDay(k, { s: null })); },
   allok: () => { closeSheet(); reward(commit(() => C.pending.forEach(k => setDay(k, { s: 'ok' }))), 'C’est noté'); },
-  chest: openChest, wave: startWave, mot: showMot,
+  chest: openChest, wave: startWave, mot: showMot, install, copylink: copyLink,
   place: placeSheet, locate, noplace: () => setPlace(null), town: i => { const { name, lat, lon } = found[i]; setPlace({ name, lat, lon }); },
   waved: () => celebrate(commit(s => s.urges.push(today)), 'Tu as tenu', true),
   reasons: () => sheet(`<form class="stack" data-form="reasons"><h2>Mes raisons</h2>${reasonChips()}<button class="btn">Enregistrer</button></form>`),

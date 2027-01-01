@@ -119,6 +119,7 @@ dialog{color:var(--ink);border:0;padding:0;background:var(--bg)}dialog::backdrop
 .breath::before{content:"";position:absolute;inset:0;border-radius:50%;background:#3bb0b0;transform:scale(.5);animation:br 10s ease-in-out infinite}.breath span{position:relative}@keyframes br{40%{transform:scale(1)}}
 .wave .time{font-size:60px;font-weight:850;line-height:1;font-variant-numeric:tabular-nums}.wave .link{color:#fff}
 .intro{min-height:100%;display:flex;flex-direction:column}.intro .hero{flex:1 0 250px}.intro .card{padding:22px 20px max(22px,var(--sb));gap:16px}.intro h1{font-size:32px;line-height:1.08;font-weight:850}
+.url{background:var(--soft);border-radius:15px;padding:12px 14px;font-weight:650;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}.intro #copied:empty{display:none}
 .steps{margin:0;padding-left:24px;display:grid;gap:8px;font-weight:600}.steps svg{width:20px;height:20px;vertical-align:-4px;fill:none;stroke:var(--bluetext);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #confetti{position:fixed;z-index:6;inset:0;width:100%;height:100%;pointer-events:none;border:0;padding:0;margin:0;background:none}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.hold.on i{transition:transform .85s linear!important}}

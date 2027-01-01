@@ -1,6 +1,6 @@
 # Cordée
 
-App web (PWA) pour suivre ses jours sans alcool, installable sur iPhone et utilisable hors ligne.
+App web (PWA) pour suivre ses jours sans alcool, installable sur iPhone, Android et ordinateur, et utilisable hors ligne.
 Aucun serveur, aucune mesure d'audience : les données restent dans le navigateur.
 Seul appel externe, si une ville est choisie : la météo d'[Open-Meteo](https://open-meteo.com/) (CC BY 4.0), avec une position arrondie.
 
