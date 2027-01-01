@@ -2,8 +2,10 @@
 
 App web (PWA) pour suivre ses jours sans alcool, installable sur iPhone et utilisable hors ligne.
 Aucun serveur, aucune mesure d'audience : les données restent dans le navigateur.
+Seul appel externe, si une ville est choisie : la météo d'[Open-Meteo](https://open-meteo.com/) (CC BY 4.0), avec une position arrondie.
 
 - `logic.js` : règles du jeu, sans interface. Tests : `npm test`
+- `ciel.js` : position du soleil et météo
 - `scene.js` : illustrations SVG ; `app.js` : écrans ; `sw.js` : hors ligne
 - Essai local : `python3 -m http.server`, puis http://localhost:8000
 

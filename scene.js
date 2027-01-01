@@ -2,13 +2,21 @@
 // le paysage change avec l'altitude et l'heure.
 import { altitude, section } from './logic.js';
 
+// Palettes de référence ; le ciel affiché est un mélange continu selon la hauteur du soleil.
 const SKIES = {
-  matin: { a: '#2a62b8', b: '#8fb6e6', c: '#ffd9b8', orb: '#fff1c9', oy: 250, veil: '' },
-  jour: { a: '#1857d6', b: '#4f93f2', c: '#bfe0ff', orb: '#fff6d6', oy: 84, veil: '' },
-  soir: { a: '#33306f', b: '#a5527c', c: '#ffab73', orb: '#ffe0a1', oy: 268, veil: '#40205a33' },
-  nuit: { a: '#070f2e', b: '#14296b', c: '#35589e', orb: '#eef3ff', oy: 84, veil: '#07123a80' },
+  nuit: ['#070f2e', '#14296b', '#35589e'], matin: ['#2a5cae', '#8fa9dc', '#ffd0a8'],
+  soir: ['#33306f', '#a5527c', '#ffab73'], jour: ['#1857d6', '#4f93f2', '#bfe0ff'],
 };
-export const moment = h => (h < 6 || h >= 21 ? 'nuit' : h < 10 ? 'matin' : h < 18 ? 'jour' : 'soir');
+const GREY = [['#141c2e', '#222d45', '#36435c'], ['#62748f', '#8c9bb0', '#bcc8d4']]; // couvert : nuit, jour
+const clamp = x => Math.max(0, Math.min(1, x));
+const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+const mix3 = (a, b, t) => a.map((c, i) => mix(c, b[i], t));
+function skyOf({ el, rising }, wx) {
+  const dawn = SKIES[rising ? 'matin' : 'soir'], light = clamp((el + 9) / 15);
+  const clear = el < 0 ? mix3(SKIES.nuit, dawn, clamp((el + 11) / 9)) : mix3(dawn, SKIES.jour, clamp((el - 2) / 10));
+  const grey = mix3(...GREY, light);
+  return { c: mix3(clear, grey, [0, 0, .25, .88][wx?.clouds || 0]), light, dark: (1 - light) * .5 };
+}
 
 const ZONES = [
   { top: 1130, back: '#4f9a5b', ground: '#79c257', edge: '#a4dd74', path: '#f4e3b8', props: 'vallee' },
@@ -59,32 +67,54 @@ const climber = done => `<g class="me" transform="${place(done)}"><g class="clim
   <circle cx="2" cy="-57" r="9.5" fill="#f2bd94"/><path d="M-9-58a11 11 0 0 1 22 0Z" fill="#1d4fc4"/><rect x="-9" y="-60" width="23" height="4.5" rx="2" fill="#fff"/><circle cx="2" cy="-71" r="3.6" fill="#fff"/>
   <circle cx="7" cy="-53" r="1.4" fill="#22304a"/></g></g>`;
 
-export function scene(total, hour) {
-  const s = section(total), m = moment(hour), k = SKIES[m], alt = altitude(s.from);
+const CLOUD = 'M20 300a13 13 0 0 1 20-12 20 20 0 0 1 37 2 12 12 0 0 1 9 22H24a9 9 0 0 1-4-12Z';
+// Nuages : position, taille, vitesse de dérive.
+const CLOUDS = [[0, -20, 1, 26], [150, -160, 1.15, 34], [-30, -215, 1.5, 44], [215, -60, .9, 30], [60, -330, 1.9, 52], [200, -400, 2.1, 60], [-60, -120, 1.3, 38]];
+function clouds(n, light, wind) {
+  const fill = mix('#4a5a7c', n === 3 ? '#dfe5ec' : '#ffffff', light), many = [1, 1, 4, 7][n];
+  return CLOUDS.slice(0, many).map(([x, y, s, t]) => `<g transform="translate(${x} ${y + 300 * (1 - s)}) scale(${s})"><path class="cloud" style="animation-duration:${Math.round(t / (1 + wind / 30))}s" d="${CLOUD}" fill="${fill}" opacity="${n === 3 ? .5 : .15 + .45 * light}"/></g>`).join('');
+}
+// Pluie et neige : un motif de 600 de haut, dessiné deux fois et décalé en boucle.
+function falling({ fx, force }, wind) {
+  if (!force || fx === 'fog') return '';
+  const snow = fx === 'snow', n = [0, 22, 42, 66][force], lean = Math.min(16, 3 + wind / 4);
+  const one = Array.from({ length: n }, (_, i) => { const x = (i * 137.5) % 430 - 20, y = (i * 223.7) % 600; return snow ? `<circle cx="${x}" cy="${y}" r="${1.6 + i % 3 * .8}"/>` : `<path d="M${x} ${y}l${-lean * .6} ${15 + i % 3 * 4}"/>`; }).join('');
+  return `<g class="${snow ? 'snow' : 'rain'}" style="animation-duration:${snow ? 11 - force * 2 : 1.15 - force * .13}s" ${snow ? 'fill="#fff" opacity=".9"' : 'stroke="#d5e6fb" stroke-width="1.7" stroke-linecap="round" opacity=".62"'}>${one}<g transform="translate(0 -600)">${one}</g></g>`;
+}
+const fog = `<defs><linearGradient id="fg" x2="0" y2="1"><stop stop-color="#e6ecf2" stop-opacity="0"/><stop offset=".45" stop-color="#e6ecf2" stop-opacity=".78"/><stop offset="1" stop-color="#e6ecf2" stop-opacity=".4"/></linearGradient><radialGradient id="fr"><stop stop-color="#f2f5f8" stop-opacity=".8"/><stop offset="1" stop-color="#f2f5f8" stop-opacity="0"/></radialGradient></defs>
+  <rect y="170" width="390" height="390" fill="url(#fg)"/><g class="fog" fill="url(#fr)"><ellipse cx="40" cy="330" rx="230" ry="46"/><ellipse cx="290" cy="385" rx="250" ry="52"/><ellipse cx="-80" cy="440" rx="220" ry="44"/></g>`;
+const bolt = '<path class="bolt" d="M120 150 92 214h22l-16 52 46-68h-24l20-48Z" fill="#fff2a8"/>';
+
+// sky : { el, rising } du soleil ; wx : météo ou null ; wind en km/h.
+export function scene(total, { sky, wx = null, wind = 0 }) {
+  const s = section(total), k = skyOf(sky, wx), cover = wx?.clouds || 0, alt = altitude(s.from);
   const z = ZONES.find(o => alt < o.top);
   const span = s.to - s.from, done = progress(total, s);
   const t = Math.min(1, (alt - 1008) / 3798), grow = .68 + t * .22, [ex, ey] = pos(1);
   const dots = Array.from({ length: span - 1 }, (_, i) => { const [x, y] = pos((i + 1) / span * .86); return `<circle cx="${x}" cy="${y + 9}" r="3.4" fill="${i < done * span ? '#f04a23' : '#fff'}"/>`; }).join('');
-  const stars = m === 'nuit' ? Array.from({ length: 34 }, (_, i) => `<circle cx="${i * 97 % 390}" cy="${i * 53 % 250}" r="${i % 4 ? .9 : 1.6}" fill="#fff" opacity="${.4 + i % 3 * .25}"/>`).join('') : '';
+  const night = clamp((-5 - sky.el) / 6), stars = night && cover < 3 ? `<g opacity="${night}">${Array.from({ length: 34 }, (_, i) => `<circle cx="${i * 97 % 390}" cy="${i * 53 % 250}" r="${i % 4 ? .9 : 1.6}" fill="#fff" opacity="${.4 + i % 3 * .25}"/>`).join('')}</g>` : '';
+  // Le soleil descend derrière la montagne, la lune prend le relais.
+  const isSun = sky.el > -5, oy = isSun ? 300 - 190 * clamp(sky.el / 28) : 110, orb = isSun ? mix('#ffb45e', '#fff3c4', clamp(sky.el / 15)) : '#eef3ff', seen = [1, 1, .8, .12][cover];
   return `<svg viewBox="0 0 390 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-  <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="${k.a}"/><stop offset=".42" stop-color="${k.b}"/><stop offset=".68" stop-color="${k.c}"/></linearGradient></defs>
-  <rect y="-600" width="390" height="601" fill="${k.a}"/><rect width="390" height="560" fill="url(#sky)"/>${stars}
-  <circle cx="326" cy="${k.oy}" r="46" fill="${k.orb}" opacity=".16"/><circle cx="326" cy="${k.oy}" r="25" fill="${k.orb}"/>
+  <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="${k.c[0]}"/><stop offset=".42" stop-color="${k.c[1]}"/><stop offset=".68" stop-color="${k.c[2]}"/></linearGradient></defs>
+  <rect y="-600" width="390" height="601" fill="${k.c[0]}"/><rect width="390" height="560" fill="url(#sky)"/>${stars}
+  <g opacity="${seen}"><circle cx="326" cy="${oy}" r="46" fill="${orb}" opacity=".18"/><circle cx="326" cy="${oy}" r="25" fill="${orb}"/>${isSun ? '' : `<g fill="#c3cfe8"><circle cx="318" cy="${oy - 7}" r="5"/><circle cx="333" cy="${oy + 6}" r="6.500"/><circle cx="330" cy="${oy - 13}" r="3"/></g>`}</g>
   <g transform="translate(262 408) scale(${grow})">
     <path d="M-300 20-214-92-176-62-118-142-84-112-20-206 8-188 52-132 84-148 150-62 186-84 290 20Z" fill="#dcebfb"/>
     <path d="M-20-206 8-188 52-132 84-148 150-62 186-84 290 20H60L24-58 34-98 2-132Z" fill="#8fb0d8"/>
     <path d="M-118-142-84-112-70-60-96-20-60 20H-150L-122-50Z" fill="#a9c5e6"/><path d="M-214-92-176-62-184-20-160 20H-240L-206-40Z" fill="#a9c5e6"/>
     <path d="M-300 20-240-40-206-22-160-52-110-6-58-44-6-2 50-40 104-4 160-34 214-8 290 20V60H-300Z" fill="#5b7fb4"/>
   </g>
-  <g class="cloud" fill="#fff" opacity="${m === 'nuit' ? .12 : .6}"><path d="M20 300a13 13 0 0 1 20-12 20 20 0 0 1 37 2 12 12 0 0 1 9 22H24a9 9 0 0 1-4-12Z"/></g>
+  ${wx && !cover ? '' : clouds(cover, k.light, wind)}
   <path d="M-10 400C60 340 130 380 200 346S330 330 400 300V560H-10Z" fill="${z.back}"/>
   ${PROPS[z.props].slice(0, z.props === 'neige' ? 1 : 0).join('')}
   <path d="${curve} V560H-20Z" fill="${z.ground}"/><path d="${curve}" fill="none" stroke="${z.edge}" stroke-width="5"/>
   ${PROPS[z.props].slice(z.props === 'neige' ? 1 : 0).join('')}
   <path d="${curve}" transform="translate(0 9)" fill="none" stroke="${z.path}" stroke-width="10"/>${dots}
-  ${k.veil ? `<rect width="390" height="560" y="0" fill="${k.veil}"/>` : ''}
+  ${k.dark > .02 ? `<rect y="-600" width="390" height="1160" fill="#07123a" opacity="${k.dark.toFixed(2)}"/>` : ''}
+  ${cover === 3 ? '<rect y="-600" width="390" height="1160" fill="#33425c" opacity=".16"/>' : ''}${wx?.fx === 'fog' ? fog : ''}
   ${s.camp ? tent(ex + 34, ey - 6) : ''}<g transform="translate(${ex} ${ey + 6})"><path d="M0 4v-64" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path class="flag" d="M1-60 31-50 1-39Z" fill="#f04a23"/></g>
-  ${climber(done)}</svg>`;
+  ${climber(done)}${wx ? falling(wx, wind) : ''}${wx?.fx === 'storm' ? bolt : ''}</svg>`;
 }
 
 // --- Objets de collection, 48 × 48 ---

@@ -1,4 +1,5 @@
 import * as L from './logic.js';
+import * as M from './ciel.js';
 import { scene, item, pose, progress } from './scene.js';
 
 const STORE = 'cordee.v1';
@@ -29,6 +30,34 @@ function setDay(k, patch) {
   const d = { ...S.days[k], ...patch };
   for (const f in d) if (d[f] == null || d[f] === '' || d[f] === false) delete d[f];
   if (Object.keys(d).length) S.days[k] = d; else delete S.days[k];
+}
+// --- Ciel : soleil calculé, météo relue toutes les 20 min, oubliée au bout de 3 h sans réseau ---
+const WSTORE = 'cordee.meteo';
+let W = null, wBusy = false, wTry = 0;
+try { W = JSON.parse(localStorage.getItem(WSTORE)); } catch { /* pas de cache */ }
+const wxNow = () => (W && S.place && W.lat === S.place.lat && W.lon === S.place.lon && Date.now() - W.at < 108e5 && Date.now() >= W.at ? M.weather(W.code) : null);
+const env = () => { const wx = wxNow(); return { sky: M.sun(new Date(), S.place || M.DEFAULT_PLACE), wx, wind: wx ? +W.wind || 0 : 0 }; };
+const wxText = () => { const wx = wxNow(); return wx ? `${String(Math.round(+W.temp || 0)).replace('-', '−')}°, ${wx.name.toLowerCase()}` : S.place ? esc(S.place.name) : 'Choisir ma ville'; };
+async function loadWeather() {
+  const p = S.place;
+  if (!p || wBusy || document.hidden || (wxNow() && Date.now() - W.at < 12e5) || Date.now() - wTry < 6e4) return;
+  wBusy = true; wTry = Date.now();
+  try {
+    const w = await M.fetchWeather(p);
+    if (S.place === p) { W = w; try { localStorage.setItem(WSTORE, JSON.stringify(w)); } catch { /* cache facultatif */ } }
+  } catch { /* hors ligne : le soleil suffit */ }
+  wBusy = false;
+  if (S.place !== p) { wTry = 0; return loadWeather(); }
+  refreshSky();
+}
+// Ne remplace que le dessin, pour ne pas gêner un appui en cours.
+let skyAt = 0;
+function refreshSky() {
+  skyAt = Date.now();
+  const svg = $('#view .hero > svg');
+  if (!svg || stopPlay) return;
+  svg.outerHTML = scene(S.ready ? C.total : 0, env());
+  const t = $('#wx'); if (t) t.innerHTML = wxText();
 }
 const needsBackup = () => C.total >= 14 && (!S.lastExport || L.addDays(S.lastExport, 30) <= today);
 
@@ -70,9 +99,10 @@ function home() {
       : L.canValidate(today, new Date())
         ? '<button class="hold" id="hold"><i></i><span>Journée sobre</span><small>Maintiens appuyé</small></button>'
         : `<button class="hold" id="locked" disabled><span>Rendez-vous à ${L.UNLOCK_HOUR} h</span><small>${waitText()}</small></button>`;
-  return `<div class="hero">${scene(C.total, new Date().getHours())}<div class="over">
+  return `<div class="hero">${scene(C.total, env())}<div class="over">
     <button class="lvl" data-act="tab" data-v="win" aria-label="Niveau ${C.level}, rang ${C.rank}. Voir les trophées"><b>${C.level}</b><div><small><span>Rang ${C.rank}</span><span>encore ${num(left)} XP</span></small><div class="bar"><i style="width:${C.levelPct * 100}%"></i></div></div></button>
-    <div class="count"><strong>${C.streak}</strong><span>${C.streak >= 2 ? 'jours' : 'jour'}<br>de suite</span></div></div><p class="alt">${altText(C)}</p></div>
+    <div class="count"><strong>${C.streak}</strong><span>${C.streak >= 2 ? 'jours' : 'jour'}<br>de suite</span></div>
+    <button class="meteo" data-act="place" aria-label="Météo : ${wxText()}. Changer de ville"><span id="wx">${wxText()}</span></button></div><p class="alt">${altText(C)}</p></div>
   <div class="card">
     ${saveFailed ? '<p class="note" role="alert">Sauvegarde impossible sur ce téléphone. Exporte tes données depuis « Moi ».</p>' : ''}
     ${C.pending.length ? `<button class="note" data-act="pending"><span>${C.pending.length > 1 ? `${C.pending.length} jours à confirmer` : `${day(C.pending[0], { weekday: 'long' })} à confirmer`.replace(/^./, c => c.toUpperCase())}</span><span>Répondre</span></button>` : ''}
@@ -115,7 +145,7 @@ function win() {
 }
 
 function me() {
-  return `<header class="head"><h1>Moi</h1><p>Tout reste sur ce téléphone</p></header><div class="body">
+  return `<header class="head"><h1>Moi</h1><p>Tes jours restent sur ce téléphone</p></header><div class="body">
   ${needsBackup() ? '<button class="note" data-act="export"><span>Pense à sauvegarder tes données</span><span>Exporter</span></button>' : ''}
   <section><h2>Mes raisons</h2>${S.reasons.length ? `<div class="chips">${S.reasons.map(r => `<span class="chip">${esc(r)}</span>`).join('')}</div>` : '<p class="mute">Elles s’affichent quand une envie arrive.</p>'}<button class="btn alt2" data-act="reasons">Modifier mes raisons</button></section>
   <section class="help"><h2>Besoin d’aide</h2><p>Quand on buvait tous les jours, l’arrêt peut provoquer un sevrage, surtout les premiers jours.</p>
@@ -124,6 +154,8 @@ function me() {
     <p class="small">Dans tous les cas, ton médecin peut t’accompagner. L’app ne remplace pas son avis.</p></section>
   <section><h2>Ce qui peut changer</h2><p>Après un mois sans alcool, beaucoup de participants au Dry January disent mieux dormir et avoir plus d’énergie. La tension peut aussi baisser. C’est variable selon les personnes.</p>
     <p class="small mute">Pour en savoir plus : <a href="https://www.alcool-info-service.fr" target="_blank" rel="noopener">alcool-info-service.fr</a></p></section>
+  <section><h2>Ciel et météo</h2><p>${S.place ? `Le décor suit le soleil et la météo de <b>${esc(S.place.name)}</b>.` : 'Choisis ta ville : le décor suivra son soleil et sa météo.'}</p><button class="btn alt2" data-act="place">${S.place ? 'Changer de ville' : 'Choisir ma ville'}</button>
+    <p class="small mute">Pour la météo, seule une position arrondie à 10 km environ est envoyée à <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, qui fournit les données.</p></section>
   <section><h2>Réglages</h2><form class="stack" data-form="settings">${habits()}<button class="btn alt2">Enregistrer</button></form></section>
   <section><h2>Rappel du soir</h2><p>Une app web ne peut pas t’envoyer de rappel toute seule. Dans l’app Rappels de l’iPhone, crée « Valider ma journée » et répète-le chaque jour à l’heure qui te va.</p></section>
   <section><h2>Mes données</h2><p class="mute">Supprimer l’icône de l’écran d’accueil efface tout. ${S.lastExport ? `Dernière sauvegarde le ${day(S.lastExport, { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Aucune sauvegarde pour l’instant.'}</p>
@@ -141,7 +173,7 @@ function welcome() {
     2: `<h1>Un jour sobre, un pas vers le sommet</h1><form class="stack" data-form="intro1">${habits()}<button class="btn">Continuer</button></form>`,
     3: `<h1>Pourquoi tu arrêtes ?</h1><p class="mute">L’app te le rappellera quand une envie arrive.</p><form class="stack" data-form="intro2">${reasonChips()}<button class="btn bad">Commencer l’ascension</button></form>`,
   }[intro];
-  return `<div class="intro"><div class="hero">${scene(0, new Date().getHours())}</div><div class="card">${page}</div></div>`;
+  return `<div class="intro"><div class="hero">${scene(0, env())}</div><div class="card">${page}</div></div>`;
 }
 
 // --- Feuilles ---
@@ -165,6 +197,22 @@ const pendingSheet = () => sheet(`<form class="stack" data-form="pending"><h2>${
 const confirmSheet = (title, text, label, act) => sheet(`<div class="stack"><h2>${title}</h2><p>${text}</p><button class="btn bad" data-act="${act}">${label}</button><button class="btn alt2" data-act="close">Annuler</button></div>`);
 const message = (title, text) => sheet(`<div class="stack"><h2>${title}</h2><p>${text}</p><button class="btn" data-act="close">D’accord</button></div>`);
 
+const placeSheet = () => sheet(`<form class="stack" data-form="town"><h2>Ta ville</h2><label class="field">Nom de la ville<input name="q" required minlength="2" maxlength="80" autocomplete="off" enterkeyhint="search"></label><button class="btn">Chercher</button><div class="towns" id="towns" aria-live="polite"></div><button type="button" class="btn alt2" data-act="locate">Utiliser ma position</button>${S.place ? '<button type="button" class="link" data-act="noplace">Ne plus afficher la météo</button>' : ''}</form>`);
+const townNote = t => { const d = $('#towns'); if (d) d.innerHTML = `<p class="mute">${t}</p>`; };
+let found = [];
+function setPlace(p) { closeSheet(); wTry = 0; commit(s => { s.place = p; }); loadWeather(); }
+async function findTown(q) {
+  townNote('Recherche…');
+  try { found = await M.searchTown(q); } catch { return townNote('Recherche impossible. Vérifie ta connexion et réessaie.'); }
+  if (!found.length) return townNote('Aucune ville trouvée. Vérifie l’orthographe.');
+  const d = $('#towns'); if (d) d.innerHTML = found.map((t, i) => `<button type="button" data-act="town" data-v="${i}"><b>${esc(t.name)}</b><span class="small mute">${esc(t.detail)}</span></button>`).join('');
+}
+function locate() {
+  if (!navigator.geolocation) return townNote('Position indisponible. Cherche ta ville par son nom.');
+  townNote('Recherche de ta position…');
+  navigator.geolocation.getCurrentPosition(({ coords: c }) => setPlace(M.cleanPlace({ name: 'Ma position', lat: c.latitude, lon: c.longitude })), () => townNote('Position refusée ou indisponible. Cherche ta ville par son nom.'), { timeout: 15000, maximumAge: 36e5 });
+}
+
 // --- Récompenses ---
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let stopPlay = null;
@@ -172,9 +220,9 @@ let stopPlay = null;
 function reward(b, title, always) {
   const hero = $('#view .hero');
   if (C.total <= b.total || tab !== 'home' || calm()) return celebrate(b, title, always);
-  const hour = new Date().getHours(), alt = hero.querySelector('.alt'), count = hero.querySelector('.count strong');
+  const sky = env(), alt = hero.querySelector('.alt'), count = hero.querySelector('.count strong');
   const put = (total, cls = '') => {
-    const t = document.createElement('template'); t.innerHTML = scene(total, hour);
+    const t = document.createElement('template'); t.innerHTML = scene(total, sky);
     const old = hero.querySelectorAll(':scope > svg'), s = t.content.firstElementChild;
     if (cls) { s.classList.add(cls); [...old].at(-1).after(s); setTimeout(() => old.forEach(o => o.remove()), 600); } else old[0].replaceWith(s);
     return s;
@@ -338,6 +386,7 @@ const ACT = {
   clear: k => { closeSheet(); commit(() => setDay(k, { s: null })); },
   allok: () => { closeSheet(); reward(commit(() => C.pending.forEach(k => setDay(k, { s: 'ok' }))), 'C’est noté'); },
   chest: openChest, wave: startWave,
+  place: placeSheet, locate, noplace: () => setPlace(null), town: i => { const { name, lat, lon } = found[i]; setPlace({ name, lat, lon }); },
   waved: () => celebrate(commit(s => s.urges.push(today)), 'Tu as tenu', true),
   reasons: () => sheet(`<form class="stack" data-form="reasons"><h2>Mes raisons</h2>${reasonChips()}<button class="btn">Enregistrer</button></form>`),
   export: exportData, import: () => $('#file').click(),
@@ -353,6 +402,7 @@ const saveHabits = f => {
 };
 const saveReasons = f => { S.reasons = [...new Set([...f.getAll('r'), f.get('other').trim()])].filter(Boolean).slice(0, 12); };
 const FORM = {
+  town: f => { document.activeElement?.blur(); findTown(f.get('q').trim()); },
   intro1: f => { intro = 3; commit(() => saveHabits(f)); $('#view').scrollTop = 0; },
   intro2: f => { commit(s => { saveReasons(f); s.ready = true; }); $('#view').scrollTop = 0; navigator.storage?.persist?.().catch(() => {}); if (C.pending.length) pendingSheet(); },
   settings: f => { commit(() => saveHabits(f)); message('C’est enregistré', 'Tes compteurs sont à jour.'); },
@@ -390,16 +440,17 @@ function refreshDay() {
   today = k; C = L.compute(S, today);
   if (S.ready && !$('#sheet').open) render();
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshDay(); if (S.ready && tab === 'home' && !$('#sheet').open) render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshDay(); loadWeather(); if (S.ready && tab === 'home' && !$('#sheet').open) render(); } });
 setInterval(() => {
-  refreshDay();
+  refreshDay(); loadWeather();
+  if (Date.now() - skyAt > 12e4) refreshSky();
   const b = $('#locked');
   if (!b) return;
   if (L.canValidate(today, new Date())) render(); else b.querySelector('small').textContent = waitText();
 }, 1000);
 addEventListener('storage', e => { if (e.key === STORE) { S = load(); C = L.compute(S, today); render(); } });
 
-render();
+render(); loadWeather();
 if (S.ready && C.pending.length) pendingSheet();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {
   // Une app installée reste longtemps ouverte en arrière-plan : on cherche la mise à jour à chaque retour.

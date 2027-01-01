@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../logic.js';
+import * as M from '../ciel.js';
 
 const make = (start, marks, extra = {}) => {
   const st = { ...L.newState(start), start, ...extra };
@@ -103,4 +104,21 @@ test('tronçons : continus, 7 jours au plus, bornés par les étapes', () => {
     prev = s;
   }
   assert.equal(prev.to, 365);
+});
+
+test('soleil : hauteurs et heures connues à Paris', () => {
+  const paris = { lat: 48.85, lon: 2.35 }, el = iso => M.sun(new Date(iso), paris).el;
+  assert.ok(Math.abs(el('2027-06-21T11:53:00Z') - 64.6) < .5); // solstice : 90 - 48,85 + 23,44
+  assert.ok(Math.abs(el('2027-12-21T11:49:00Z') - 17.7) < .5);
+  assert.ok(Math.abs(el('2027-01-01T07:44:00Z') + .8) < .7); // lever 8 h 44
+  assert.ok(Math.abs(el('2027-01-01T16:04:00Z') + .8) < .7); // coucher 17 h 04
+  assert.ok(el('2027-06-21T19:00:00Z') > 5 && el('2027-01-01T20:00:00Z') < -20); // 21 h : été, hiver
+  assert.equal(M.sun(new Date('2027-01-01T08:00:00Z'), paris).rising, true);
+  assert.equal(M.sun(new Date('2027-01-01T16:00:00Z'), paris).rising, false);
+});
+test('météo : codes connus, inconnus, ville nettoyée', () => {
+  for (const c of [0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99]) assert.ok(M.weather(c), c);
+  assert.equal(M.weather(42), null); assert.equal(M.weather(undefined), null);
+  assert.deepEqual(M.cleanPlace({ name: 'X', lat: 48.8566, lon: 2.3522, z: 1 }), { name: 'X', lat: 48.9, lon: 2.4 });
+  for (const b of [null, {}, { name: 'X', lat: 'a', lon: 1 }, { name: 'X', lat: 95, lon: 1 }]) assert.equal(M.cleanPlace(b), null);
 });
