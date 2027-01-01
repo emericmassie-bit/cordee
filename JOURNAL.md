@@ -7,10 +7,12 @@ Une ligne par mise en ligne, la plus récente en haut. Chaque conversation la co
 - iPhone : bande vide sous le menu tant que le bug WebKit 313800 n'est pas corrigé par Apple.
 - La date de départ proposée à une nouvelle personne est le 1er janvier 2027, à changer à la main.
 - Sur ordinateur, l'app fonctionne mais l'affichage est étiré.
+- Mini-jeux : confort du geste « lancer » et difficulté à confirmer sur un vrai téléphone.
 
 ## Versions
 | Version | Date | Contenu |
 |---|---|---|
+| cordee-10 | 2027-01-01 | Quatre mini-jeux du soir (deux essais), bouchons et huit tenues pour le personnage |
 | cordee-9 | 2027-01-01 | Les Boulets : chaque jour, une bouteille ridicule tente de suivre l'ascension ; masquables dans « Moi » |
 | cordee-8 | 2027-01-01 | Premier écran adapté à Android, iPhone, navigateurs intégrés et ordinateur ; bouton « Installer » |
 | cordee-7 | 2027-01-01 | iPhone : bande du bas à la couleur de l'écran, hauteur remesurée en continu |

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as L from '../logic.js';
 import * as M from '../ciel.js';
 import { BOULETS, bouletOf, lineOf, shapeOf } from '../boulets.js';
+import { INFO, DRINKS, CLICHES } from '../jeux.js';
 import { zoneOf } from '../scene.js';
 import { MESSAGES, SOURCES, messageOf } from '../messages.js';
 
@@ -172,4 +173,39 @@ test('réglage Boulets : actif par défaut, y compris pour une ancienne sauvegar
   assert.equal(L.sanitize(old, '2027-01-02').fun, true);
   assert.equal(L.sanitize({ ...old, fun: false }, '2027-01-02').fun, false);
   assert.equal(L.sanitize({ ...old, fun: 'x' }, '2027-01-02').fun, true);
+});
+test('mini-jeux : tirage stable, les quatre présents, jamais deux fois de suite', () => {
+  const ks = Array.from({ length: 800 }, (_, i) => L.addDays('2027-01-01', i));
+  for (const calm of [false, true]) {
+    const g = ks.map(k => L.gameOf(k, calm));
+    assert.deepEqual(g, ks.map(k => L.gameOf(k, calm)));
+    g.forEach((x, i) => assert.notEqual(x, g[i + 1], ks[i]));
+    assert.deepEqual([...new Set(g)].sort(), calm ? ['repartie', 'tri', 'verres'] : ['repartie', 'tape', 'tri', 'verres']);
+  }
+});
+test('mini-jeux : seulement après un jour sobre, deux essais, aujourd’hui ou hier', () => {
+  const st = make('2027-01-01', 'ooo'), d = st.days;
+  assert.equal(L.gameDay(st, '2027-01-03'), '2027-01-03');
+  d['2027-01-03'].game = 1; assert.equal(L.gameDay(st, '2027-01-03'), '2027-01-03');
+  d['2027-01-03'].game = 2; assert.equal(L.gameDay(st, '2027-01-03'), '2027-01-02');
+  d['2027-01-02'].game = 'won'; assert.equal(L.gameDay(st, '2027-01-03'), null, 'le 1er janvier est trop vieux');
+  assert.equal(L.gameDay(make('2027-01-01', 'x'), '2027-01-01'), null);
+  assert.equal(L.gameDay(make('2027-01-01', ''), '2027-01-01'), null);
+});
+test('bouchons et tenues : un par victoire, sans XP, gardés après un écart', () => {
+  const st = make('2027-01-01', 'ooo'), base = L.compute(st, '2027-01-03').xp;
+  for (const k in st.days) st.days[k].game = 'won';
+  const a = L.compute(st, '2027-01-03');
+  assert.deepEqual([a.corks, a.xp, a.outfits], [3, base, ['pompon', 'etoiles']]);
+  st.days['2027-01-04'] = { s: 'slip' }; assert.equal(L.compute(st, '2027-01-04').corks, 3);
+});
+test('mini-jeux : import contrôlé', () => {
+  const g = (game, outfit) => { const s = L.sanitize({ v: 1, start: '2027-01-01', days: { '2027-01-01': { s: 'ok', game } }, outfit }, '2027-01-02'); return [s.days['2027-01-01'].game, s.outfit]; };
+  assert.deepEqual(g('won', 'cape'), ['won', 'cape']); assert.deepEqual(g(2, 'zzz'), [2, null]);
+  for (const x of [0, 3, -1, 1.5, 'x', null, undefined]) assert.equal(g(x)[0], undefined);
+});
+test('mini-jeux : contenus complets', () => {
+  assert.deepEqual(Object.keys(INFO).sort(), [...L.GAMES].sort());
+  assert.ok(DRINKS.filter(d => d[1]).length >= 6 && DRINKS.filter(d => !d[1]).length >= 6);
+  for (const c of CLICHES) { assert.equal(new Set(c).size, 4); for (const t of c) assert.ok(!t.includes("'"), t); }
 });

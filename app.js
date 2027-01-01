@@ -1,7 +1,8 @@
 import * as L from './logic.js';
 import * as M from './ciel.js';
-import { scene, item, pose, progress, zoneOf } from './scene.js';
+import { scene, item, pose, progress, zoneOf, figure } from './scene.js';
 import { bouletOf, lineOf, shapeOf, drawBoulet } from './boulets.js';
+import { INFO, play } from './jeux.js';
 import { messageOf, SOURCES } from './messages.js';
 
 const STORE = 'cordee.v1';
@@ -62,7 +63,8 @@ const WSTORE = 'cordee.meteo';
 let W = null, wBusy = false, wTry = 0;
 try { W = JSON.parse(localStorage.getItem(WSTORE)); } catch { /* pas de cache */ }
 const wxNow = () => (W && S.place && W.lat === S.place.lat && W.lon === S.place.lon && Date.now() - W.at < 108e5 && Date.now() >= W.at ? M.weather(W.code) : null);
-const env = () => { const wx = wxNow(); return { sky: M.sun(new Date(), S.place || M.DEFAULT_PLACE), wx, wind: wx ? +W.wind || 0 : 0 }; };
+const env = () => { const wx = wxNow(); return { sky: M.sun(new Date(), S.place || M.DEFAULT_PLACE), wx, wind: wx ? +W.wind || 0 : 0, wear: worn() }; };
+const worn = () => (C.outfits.includes(S.outfit) ? S.outfit : null);
 const wxText = () => { const wx = wxNow(); return wx ? `${String(Math.round(+W.temp || 0)).replace('-', '−')}°, ${wx.name.toLowerCase()}` : S.place ? esc(S.place.name) : 'Choisir ma ville'; };
 async function loadWeather() {
   const p = S.place;
@@ -146,7 +148,7 @@ function home() {
     ${saveFailed ? '<p class="note" role="alert">Sauvegarde impossible sur ce téléphone. Exporte tes données depuis « Moi ».</p>' : ''}
     ${C.pending.length ? `<button class="note" data-act="pending"><span>${C.pending.length > 1 ? `${C.pending.length} jours à confirmer` : `${day(C.pending[0], { weekday: 'long' })} à confirmer`.replace(/^./, c => c.toUpperCase())}</span><span>Répondre</span></button>` : ''}
     ${C.chests ? `<button class="note" data-act="chest">${chestIcon}<span style="flex:1">${C.chests > 1 ? `${C.chests} coffres à ouvrir` : 'Un coffre à ouvrir'}</span><span>Ouvrir</span></button>` : ''}
-    ${main}
+    ${gameNote()}${main}
     <div class="two">
       <button class="tile ${d.quest ? 'done' : ''}" data-act="quest" aria-pressed="${!!d.quest}"><span>${L.questOf(today)}</span><small>${d.quest ? 'Défi relevé' : 'Défi du jour, 30 XP'}</small></button>
       <button class="tile sea" data-act="wave"><span>J’ai envie de boire</span><small>10 minutes, 40 XP</small></button>
@@ -178,6 +180,7 @@ function win() {
   return `<header class="head"><h1>Trophées</h1><p>Niveau ${C.level}, rang ${C.rank}, ${num(C.xp)} XP</p></header><div class="body">
   ${C.chests ? `<button class="note" data-act="chest">${chestIcon}<span style="flex:1">${C.chests > 1 ? `${C.chests} coffres à ouvrir` : 'Un coffre à ouvrir'}</span><span>Ouvrir</span></button>` : ''}
   <section><h2>${C.badges.length} badges sur ${L.BADGES.length}</h2><div class="badges">${L.BADGES.map(b => { const got = C.badges.includes(b.id); return `<div class="badge ${got ? 'got' : ''} k-${b.id[0]}"><div class="hex">${b.mark}</div><b>${b.name}</b><small>${b.desc}${got ? '' : `<br>${num(Math.min(b.get(C), b.goal))} / ${b.goal}`}</small></div>`; }).join('')}</div></section>
+  ${wardrobe()}
   <section><h2>Collection, ${S.items.length} sur ${L.ITEMS.length * L.FINISHES.length}</h2>${S.items.length ? `<div class="items">${S.items.map(c => { const o = medal(c); return `<div>${o.html}<b>${o.name}</b><br><span class="mute">${o.finish}</span></div>`; }).join('')}</div>` : ''}
   <p class="mute">Un coffre tous les 7 jours sobres, écart ou pas.${C.chests ? '' : ` Prochain dans ${pl(7 - C.total % 7, 'jour')}.`}</p></section>
   <section><h2>L’itinéraire</h2><ol class="route">${L.WAYPOINTS.map(w => `<li class="${C.altitude >= w.alt ? 'got' : ''}"><span>${w.name}</span><span>${num(w.alt)} m, jour ${L.daysTo(w.alt)}</span></li>`).join('')}</ol><p class="mute small">Un jour sobre fait monter, un écart ne fait jamais redescendre.</p></section></div>`;
@@ -196,7 +199,7 @@ function me() {
     <p class="small mute">Pour en savoir plus : <a href="https://www.alcool-info-service.fr" target="_blank" rel="noopener">alcool-info-service.fr</a></p></section>
   <section><h2>Ciel et météo</h2><p>${S.place ? `Le décor suit le soleil et la météo de <b>${esc(S.place.name)}</b>.` : 'Choisis ta ville : le décor suivra son soleil et sa météo.'}</p><button class="btn alt2" data-act="place">${S.place ? 'Changer de ville' : 'Choisir ma ville'}</button>
     <p class="small mute">Pour la météo, seule une position arrondie à 10 km environ est envoyée à <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, qui fournit les données.</p></section>
-  <section><h2>Les Boulets</h2><p>${S.fun ? 'Chaque jour, une bouteille ridicule essaie de te suivre. Si en voir te gêne, masque-les.' : 'Les bouteilles ridicules sont masquées.'}</p><button class="btn alt2" data-act="fun">${S.fun ? 'Masquer les Boulets' : 'Afficher les Boulets'}</button></section>
+  <section><h2>Boulets et mini-jeux</h2><p>${S.fun ? 'Chaque jour, une bouteille ridicule essaie de te suivre. Après une journée sobre, un mini-jeu te permet de gagner des tenues. Si voir des bouteilles te gêne, masque tout.' : 'Les Boulets et les mini-jeux sont masqués. Tes tenues restent à toi.'}</p><button class="btn alt2" data-act="fun">${S.fun ? 'Masquer' : 'Afficher'}</button></section>
   <section><h2>Réglages</h2><form class="stack" data-form="settings">${habits()}<button class="btn alt2">Enregistrer</button></form></section>
   <section><h2>Rappel du soir</h2><p>Une app web ne peut pas t’envoyer de rappel toute seule. ${device === 'ios' ? 'Dans l’app Rappels de l’iPhone, crée' : 'Dans ton app de rappels ou ton agenda, crée'} « Valider ma journée » et répète-le chaque jour à l’heure qui te va.</p></section>
   <section><h2>Mes données</h2><p class="mute">${device === 'ios' ? 'Supprimer l’icône de l’écran d’accueil efface tout.' : 'Effacer les données de ton navigateur efface aussi tes jours.'} ${S.lastExport ? `Dernière sauvegarde le ${day(S.lastExport, { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Aucune sauvegarde pour l’instant.'}</p>
@@ -282,6 +285,42 @@ function locate() {
   navigator.geolocation.getCurrentPosition(({ coords: c }) => setPlace(M.cleanPlace({ name: 'Ma position', lat: c.latitude, lon: c.longitude })), () => townNote('Position refusée ou indisponible. Cherche ta ville par son nom.'), { timeout: 15000, maximumAge: 36e5 });
 }
 
+// --- Mini-jeu du soir. L'essai est compté au lancement : quitter en cours ne le rend pas. ---
+let stopGame = null;
+const gameNext = () => (S.fun ? L.gameDay(S, today) : null);
+const gameNote = () => { const k = gameNext(); return k ? `<button class="note" data-act="game">${drawBoulet(bouletOf(k))}<span style="flex:1">Mini-jeu : ${INFO[L.gameOf(k, calm())][0]}</span><span>Jouer</span></button>` : ''; };
+function gameIntro() {
+  const k = gameNext();
+  if (!k) return;
+  const [name, rule] = INFO[L.gameOf(k, calm())], n = (S.days[k].game || 0) + 1;
+  full(`<div class="party jeu">${drawBoulet(bouletOf(k))}<h2>${name}</h2><p>${rule}</p><p class="tag">${n < L.TRIES ? `Essai ${n} sur ${L.TRIES}` : 'Dernier essai'}</p><button class="btn sun" data-act="gamego">Jouer</button><button class="link" data-act="closefull">Plus tard</button></div>`);
+}
+function gameGo() {
+  const k = gameNext();
+  if (!k) return;
+  const id = L.gameOf(k, calm()), n = (S.days[k].game || 0) + 1;
+  commit(() => setDay(k, { game: n }));
+  full(`<div class="party jeu play"><div class="top"><b>${INFO[id][0]}</b><span class="score"></span></div><div class="zone"></div><button class="link" data-act="closefull">Quitter</button></div>`);
+  let on = true;
+  const stop = play(id, $('#full .zone'), won => { if (on) { stopGame = null; gameEnd(k, won, n); } }, calm());
+  stopGame = () => { on = false; stopGame = null; stop(); };
+}
+function gameEnd(k, won, n) {
+  if (!won) {
+    const again = n < L.TRIES;
+    return full(`<div class="party jeu">${drawBoulet(bouletOf(k))}<h2>${again ? 'Presque !' : 'Les Boulets gagnent cette manche'}</h2><p>${again ? 'Il te reste un essai. Ils fanfaronnent déjà.' : 'Toi, tu as gagné ta journée. C’est celle qui compte.'}</p>${again ? '<button class="btn sun" data-act="gamego">Rejouer</button><button class="link" data-act="closefull">Plus tard</button>' : '<button class="btn sun" data-act="closefull">Continuer</button>'}</div>`);
+  }
+  const b = commit(() => setDay(k, { game: 'won' })), o = L.OUTFITS.find(x => C.outfits.includes(x.id) && !b.outfits.includes(x.id)), next = L.OUTFITS.find(x => x.corks > C.corks);
+  full(`<div class="party jeu">${o ? figure(o.id) : '<svg class="cork" viewBox="0 0 48 48" aria-hidden="true"><path d="M12 8c0-5 24-5 24 0l-3 32c0 4-18 4-18 0Z" fill="#d9ac78"/><path d="M12 8c0-5 24-5 24 0s-24 5-24 0Z" fill="#ecc998"/><path d="M18 18l3 2M28 22l3-1M20 30l2-1M27 33l3 2M24 15l2 1" stroke="#a87a48" stroke-width="2" stroke-linecap="round"/></svg>'}<h2>${o ? `Tenue débloquée : ${o.name}` : 'Bouchon gagné'}</h2>
+    <p>${pl(C.corks, 'bouchon')}${next ? `. Encore ${next.corks - C.corks} pour : ${next.name}` : '. Toute la garde-robe est à toi'}</p>${o ? `<button class="btn sun" data-act="wearnew" data-v="${o.id}">La porter</button>` : ''}<button class="btn ${o ? 'alt2' : 'sun'}" data-act="closefull">Continuer</button></div>`);
+  confetti(o ? 180 : 90);
+}
+$('#full').addEventListener('close', () => stopGame?.());
+function wardrobe() {
+  const w = worn(), one = (id, name, need) => `<button data-act="wear" data-v="${id || ''}" ${need > 0 ? 'disabled' : ''} aria-pressed="${w === id}" class="${w === id ? 'on' : ''}">${figure(id)}<b>${name}</b><small>${need > 0 ? `encore ${pl(need, 'bouchon')}` : w === id ? 'portée' : ''}</small></button>`;
+  return `<section><h2>Tenues, ${pl(C.corks, 'bouchon')}</h2><div class="robes">${one(null, 'Classique', 0)}${L.OUTFITS.map(o => one(o.id, o.name, o.corks - C.corks)).join('')}</div><p class="mute">Un bouchon par mini-jeu gagné, après une journée sobre. Ils ne se dépensent pas.</p></section>`;
+}
+
 // --- Récompenses ---
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let stopPlay = null;
@@ -342,7 +381,7 @@ function celebrate(b, title, always) {
   if (!g.length || (!always && g.length === 1 && C.total === b.total)) { if (C.xp > b.xp) confetti(40); return; }
   full(`<div class="party">${C.total > b.total ? `<div class="big">${C.streak}</div><h2>${C.streak > 1 ? 'jours de suite' : title}</h2>` : `<h2>${title}</h2>`}
     <div class="gains">${g.map(([a, x]) => `<div><span>${a}</span><b>${x}</b></div>`).join('')}</div>
-    ${C.chests > b.chests ? '<button class="btn sun" data-act="chest">Ouvrir le coffre</button>' : ''}<button class="btn ${C.chests > b.chests ? 'alt2' : 'sun'}" data-act="closefull">Continuer</button></div>`);
+    ${C.chests > b.chests ? '<button class="btn sun" data-act="chest">Ouvrir le coffre</button>' : ''}${C.total > b.total && gameNext() ? `<button class="btn bad" data-act="game">Mini-jeu : ${INFO[L.gameOf(gameNext(), calm())][0]}</button>` : ''}<button class="btn ${C.chests > b.chests ? 'alt2' : 'sun'}" data-act="closefull">Continuer</button></div>`);
   confetti(up || C.best in L.MILESTONES ? 180 : 90);
 }
 function openChest() {
@@ -457,6 +496,7 @@ const ACT = {
   allok: () => { closeSheet(); reward(commit(() => C.pending.forEach(k => setDay(k, { s: 'ok' }))), 'C’est noté'); },
   boulet: () => { taps++; const el = $('.boulet'); el.outerHTML = boulet(C.total); talk(); $('.boulet').focus({ preventScroll: true }); },
   fun: () => commit(s => { s.fun = !s.fun; }),
+  game: gameIntro, gamego: gameGo, wear: v => commit(s => { s.outfit = v || null; }), wearnew: v => { $('#full').close(); commit(s => { s.outfit = v; }); },
   chest: openChest, wave: startWave, mot: showMot, install, copylink: copyLink,
   place: placeSheet, locate, noplace: () => setPlace(null), town: i => { const { name, lat, lon } = found[i]; setPlace({ name, lat, lon }); },
   waved: () => celebrate(commit(s => s.urges.push(today)), 'Tu as tenu', true),

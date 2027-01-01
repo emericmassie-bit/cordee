@@ -40,6 +40,13 @@ export const ITEMS = [
 export const FINISHES = [['bois', 'Bois', 50], ['argent', 'Argent', 28], ['or', 'Or', 15], ['aurore', 'Aurore', 7]]
   .map(([id, name, weight]) => ({ id, name, weight }));
 
+// Mini-jeux du soir : deux essais par jour validé, un bouchon par victoire, des tenues selon les bouchons.
+export const GAMES = ['tri', 'verres', 'repartie', 'tape'];
+export const TRIES = 2;
+export const OUTFITS = [['pompon', 'Pompon géant', 1], ['etoiles', 'Lunettes de star', 3], ['palmes', 'Palmes', 6], ['cape', 'Cape', 10],
+  ['canard', 'Bouée canard', 15], ['toque', 'Toque de chef', 21], ['marmotte', 'Costume de marmotte', 28], ['couronne', 'Couronne', 36]]
+  .map(([id, name, corks]) => ({ id, name, corks }));
+
 const B = (id, mark, name, desc, get, goal) => ({ id, mark, name, desc, get, goal });
 export const BADGES = [
   B('t1', '1', 'Premier pas', 'Valider un premier jour', s => s.total, 1),
@@ -86,7 +93,7 @@ export function platform(ua, touchPoints = 0) {
 }
 export const newState = today => ({
   v: 1, ready: false, start: today < DEFAULT_START ? today : DEFAULT_START,
-  perDay: 2, price: 3, reasons: [], days: {}, urges: [], items: [], lastExport: null, place: null, fun: true,
+  perDay: 2, price: 3, reasons: [], days: {}, urges: [], items: [], lastExport: null, place: null, fun: true, outfit: null,
 });
 
 export const altitude = total => Math.round(BASE + (SUMMIT - BASE) * Math.min(1, total / YEAR) ** 0.7);
@@ -111,12 +118,31 @@ export const levelXp = n => 75 * n * (n - 1);
 export const rankOf = level => RANKS[Math.min(RANKS.length - 1, Math.floor((level - 1) / 3))];
 export const questOf = k => QUESTS[(dayNumber(k) * 8) % QUESTS.length];
 
+// Jeu du jour : chaque groupe de 4 jours contient les 4 jeux mélangés, jamais deux fois le même de suite.
+function gameDraw(n) {
+  const mix = b => { const l = [...GAMES]; let h = (b * 2654435761) >>> 0; for (let i = 3; i > 0; i--) { h = (Math.imul(h ^ (h >>> 15), 2246822519) + i) >>> 0; const j = h % (i + 1); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+  const b = Math.floor(n / 4), l = mix(b);
+  if (l[0] === mix(b - 1)[3]) [l[0], l[1]] = [l[1], l[0]];
+  return l[n % 4];
+}
+// calm : mouvement réduit, le jeu le plus agité est remplacé.
+export function gameOf(k, calm = false) {
+  const n = dayNumber(k), g = gameDraw(n);
+  return calm && g === 'tape' ? GAMES.find(x => x !== 'tape' && x !== gameDraw(n - 1) && x !== gameDraw(n + 1)) : g;
+}
+// Jour dont le jeu reste à jouer : aujourd'hui, sinon hier (validé après minuit). game : essais faits, ou 'won'.
+export const gameDay = (state, today) => [today, addDays(today, -1)].find(k => {
+  const d = state.days[k];
+  return k >= state.start && d?.s === 'ok' && d.game !== 'won' && (d.game || 0) < TRIES;
+}) || null;
+
 export function compute(state, today) {
-  let streak = 0, best = 0, total = 0, slips = 0, quests = 0, weekends = 0, comebacks = 0, afterSlip = false;
+  let streak = 0, best = 0, total = 0, slips = 0, quests = 0, weekends = 0, comebacks = 0, corks = 0, afterSlip = false;
   const pending = [], days = state.days;
   for (let k = state.start; k <= today; k = addDays(k, 1)) {
     const d = days[k] || {};
     if (d.quest) quests++;
+    if (d.game === 'won') corks++;
     if (d.s === 'ok') {
       total++; streak++; best = Math.max(best, streak);
       if (afterSlip) comebacks++;
@@ -131,11 +157,12 @@ export function compute(state, today) {
   for (const u of state.urges) perDate[u] = (perDate[u] || 0) + 1;
   const paidUrges = Object.values(perDate).reduce((a, n) => a + Math.min(n, URGES_PER_DAY), 0);
 
-  const s = { streak, best, total, slips, quests, weekends, comebacks, pending, urges: state.urges.length,
+  const s = { streak, best, total, slips, quests, weekends, comebacks, corks, pending, urges: state.urges.length,
     drinks: total * state.perDay, saved: total * state.perDay * state.price, altitude: altitude(total) };
   s.badges = BADGES.filter(b => b.get(s) >= b.goal).map(b => b.id);
   s.xp = total * XP.day + quests * XP.quest + paidUrges * XP.urge + s.badges.length * XP.badge
     + Object.entries(MILESTONES).reduce((a, [n, x]) => a + (best >= n ? x : 0), 0);
+  s.outfits = OUTFITS.filter(o => o.corks <= corks).map(o => o.id);
   s.level = 1;
   while (s.xp >= levelXp(s.level + 1)) s.level++;
   s.rank = rankOf(s.level);
@@ -175,12 +202,14 @@ export function sanitize(raw, today) {
   out.lastExport = isKey(raw.lastExport) ? raw.lastExport : null;
   out.place = cleanPlace(raw.place);
   out.fun = raw.fun !== false;
+  out.outfit = OUTFITS.some(o => o.id === raw.outfit) ? raw.outfit : null;
   for (const [k, d] of Object.entries(raw.days)) {
     if (!isKey(k) || !d || typeof d !== 'object') continue;
     const e = {};
     if (d.s === 'ok' || d.s === 'slip') e.s = d.s;
     if (Number.isInteger(d.mood) && d.mood >= 1 && d.mood <= 5) e.mood = d.mood;
     if (d.quest === true) e.quest = true;
+    if (d.game === 'won' || (Number.isInteger(d.game) && d.game >= 1 && d.game <= TRIES)) e.game = d.game;
     if (text(d.note, 500)) e.note = text(d.note, 500);
     if (Object.keys(e).length) out.days[k] = e;
   }

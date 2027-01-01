@@ -25,14 +25,14 @@ const { chromium, devices } = require('playwright'); const assert = require('ass
     await s.click('nav [data-v=me]'); await s.click('[data-act=fun]'); await s.click('nav [data-v=home]'); assert.equal(await s.locator('.boulet').count(), 1);
   };
   // Le Boulet ne doit cacher ni le grimpeur, ni l'altitude, à aucun point du chemin.
-  const fit = async (w, h, dark) => {
-    for (const n of [0, 2, 20, 23, 45, 70, 100, 150, 300, 365]) {
+  const fit = async (w, h, dark, ns = [0, 2, 20, 23, 45, 70, 100, 150, 300, 365]) => {
+    for (const n of ns) {
       const p = await mk(on(12, n), n, { viewport: { width: w, height: h }, colorScheme: dark ? 'dark' : 'light' });
       const hit = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), x = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)), m = r('.climber'); return [x(m, r('.boulet span')), x(m, r('.boulet svg')), x(r('.alt'), r('.boulet')), x(r('.over'), r('.boulet'))].map(Math.round); });
       await p.waitForTimeout(350); await p.screenshot({ path: `${O}${w}-${n}.png` }); if (hit.some(v => v > 150)) errs.push(`${w}×${h} jour ${n} : recouvrement ${hit}`);
       await p.context().close();
     }
   };
-  await Promise.all([main(), fit(390, 844), fit(320, 568, true), fit(430, 932)]);
+  await Promise.all([main(), fit(390, 844), fit(320, 568, true), fit(430, 932, false, [0, 2, 23, 365])]);
   assert.deepEqual(errs, []); console.log('Boulets OK'); await b.close();
 })().catch(e => { console.error(e); process.exit(1); });

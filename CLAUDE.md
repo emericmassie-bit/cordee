@@ -15,6 +15,7 @@ Si une demande relève d'un autre sujet, dis-le en une phrase ; traite-la si la 
 - `app.js` : écrans et actions (`ACT` pour les clics, `FORM` pour les formulaires), boîtes `sheet()` et `full()`
 - `scene.js` : dessins SVG ; `ciel.js` : soleil et météo Open-Meteo ; `messages.js` : message du jour et sources
 - `boulets.js` : les Boulets, bouteilles satiriques (personnages, phrases, dessins)
+- `jeux.js` : les quatre mini-jeux du soir ; tirage, essais et bouchons sont dans `logic.js`
 - `sw.js` : hors ligne et livraison des mises à jour ; `style.css` : clair et sombre
 
 ## Règles décidées
@@ -24,6 +25,7 @@ Si une demande relève d'un autre sujet, dis-le en une phrase ; traite-la si la 
 - Données seulement sur le téléphone : pas de compte, pas de mesure d'audience. Seul appel externe : la météo, avec une position arrondie.
 - L'encadré « Besoin d'aide » (sevrage, 15, 112, Alcool Info Service) reste dans « Moi ».
 - Les Boulets : on se moque de l'alcool et de ses arguments, jamais des gens. Ni marque, ni dessin appétissant, ni promesse de santé. Absents les jours d'écart et de « J'ai envie de boire » ; masquables dans « Moi ».
+- Mini-jeux : facultatifs, deux essais par jour sobre, l'essai compte dès le lancement. Un échec ne touche jamais la journée. Une victoire donne un bouchon (jamais d'XP), les bouchons débloquent des tenues.
 - Messages : une citation est recopiée mot pour mot d'une page réellement lue, avec auteur et lien ; traduite, elle est marquée. Un fait médical ou chiffré a une source et reste prudent. Ne jamais inventer une citation. Contrôle : `node tests/citations.mjs DOSSIER`.
 
 ## Pièges connus

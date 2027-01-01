@@ -59,16 +59,30 @@ export function pose(svg, done, step = null) {
 }
 const tent = (x, y) => `<g transform="translate(${x} ${y})"><path d="M-22 4 0-28 22 4Z" fill="#ffc531"/><path d="M0-28 22 4H8Z" fill="#d99a12"/><path d="M-7 4 0-14 7 4Z" fill="#22304a"/></g>`;
 
-const climber = done => `<g class="me" transform="${place(done)}"><g class="climber">
+// Tenues gagnées aux mini-jeux. dos : derrière le corps ; over : devant. Les palmes remplacent les chaussures.
+const WEAR = {
+  pompon: { over: '<circle cx="2" cy="-80" r="13" fill="#ff8fb0"/><path d="M-7-86l5 4M4-90l-1 6M12-83l-6 3M-6-74l6-3M9-73l-4-3" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>' },
+  etoiles: { over: '<path d="M10-66l2.600 6 6.400.5-4.900 4.200 1.600 6.300-5.700-3.400-5.700 3.400 1.600-6.300-4.900-4.200 6.400-.5Z" fill="#ff3d8b" stroke="#fff" stroke-width="1.300"/><path d="M3-56h-10" stroke="#fff" stroke-width="1.800"/>' },
+  cape: { dos: '<path d="M4-47C-20-47-36-26-44-8c8-3 10 2 15 0s8 2 15-1L2-16Z" fill="#7a3fc4"/><path d="M4-47C-10-40-20-22-22-8c3 1 5 0 8-1L2-16Z" fill="#5d2aa0"/>', over: '<path d="M-5-46h14" stroke="#ffc531" stroke-width="4" stroke-linecap="round"/>' },
+  canard: { over: '<ellipse cx="1" cy="-25" rx="21" ry="8.500" fill="#ffd21f"/><path d="M-19-22c10 6 30 6 40 0-4 8-36 8-40 0Z" fill="#e5a90c"/><circle cx="23" cy="-35" r="8" fill="#ffd21f"/><path d="M29-36l9 2-8 4Z" fill="#f07a1a"/><circle cx="25" cy="-37" r="1.600" fill="#22304a"/>' },
+  toque: { over: '<path d="M-9-60c-9-5-7-18 3-18 2-9 15-9 17 0 10 0 12 13 3 18Z" fill="#fff"/><path d="M-9-62h23v7H-9Z" fill="#e7edf5"/><path d="M-1-63v-8M6-63v-8" stroke="#c9d3e0" stroke-width="1.600"/>' },
+  marmotte: { dos: '<path d="M-12-18c-16 0-20-10-26-4-4 8 14 16 27 12Z" fill="#6b4527"/>', over: '<rect x="-10" y="-48" width="21" height="32" rx="9" fill="#9a6a42"/><ellipse cx="4" cy="-31" rx="6" ry="11" fill="#dcb98d"/><circle cx="-7" cy="-69" r="4.500" fill="#7d5231"/><circle cx="11" cy="-70" r="4.500" fill="#7d5231"/><path d="M-11-50c-4-26 30-26 26 0-3-5-4-13-12-13s-9 8-14 13Z" fill="#9a6a42"/><path d="M6-50h6v5H6Z" fill="#fff"/><path d="M9-50v5" stroke="#b9a88f"/>' },
+  couronne: { over: '<path d="M-10-61l-3-19 8 8 7-12 7 12 8-8-3 19Z" fill="#ffc531" stroke="#c98a08" stroke-width="1.300" stroke-linejoin="round"/><circle cx="2" cy="-67" r="2.600" fill="#e2401b"/><circle cx="-6" cy="-66" r="1.900" fill="#1d7f86"/><circle cx="10" cy="-66" r="1.900" fill="#1d7f86"/>' },
+};
+const shoe = (x, y, w) => (w === 'palmes' ? `<path d="M${x - 1} ${y - 3}h8l15 6H${x - 1}Z" fill="#12b0a0"/><path d="M${x + 7} ${y}l11 3" stroke="#0a7f74" stroke-width="1.400"/>` : `<path d="M${x} ${y}h9" stroke="#6b3b22" stroke-width="5" stroke-linecap="round"/>`);
+const person = wear => `
   <path class="pole" d="M19-37 27 1" stroke="#22304a" stroke-width="2.6" stroke-linecap="round"/>
-  <g class="leg"><path d="M-4-20-9-2" stroke="#22304a" stroke-width="7.5" stroke-linecap="round"/><path d="M-13-1h9" stroke="#6b3b22" stroke-width="5" stroke-linecap="round"/></g>
-  <g class="leg"><path d="M4-20 10-3" stroke="#22304a" stroke-width="7.5" stroke-linecap="round"/><path d="M7-2h9" stroke="#6b3b22" stroke-width="5" stroke-linecap="round"/></g>
-  <rect x="-20" y="-46" width="14" height="23" rx="5" fill="#ffc531"/><rect x="-19" y="-51" width="12" height="6" rx="3" fill="#1d7f86"/>
+  <g class="leg"><path d="M-4-20-9-2" stroke="#22304a" stroke-width="7.5" stroke-linecap="round"/>${shoe(-13, -1, wear)}</g>
+  <g class="leg"><path d="M4-20 10-3" stroke="#22304a" stroke-width="7.5" stroke-linecap="round"/>${shoe(7, -2, wear)}</g>
+  <rect x="-20" y="-46" width="14" height="23" rx="5" fill="#ffc531"/><rect x="-19" y="-51" width="12" height="6" rx="3" fill="#1d7f86"/>${WEAR[wear]?.dos || ''}
   <rect x="-9" y="-48" width="19" height="31" rx="8" fill="#f04a23"/>
   <g class="arm"><path d="M4-40 18-33" stroke="#c93614" stroke-width="6.5" stroke-linecap="round"/><circle cx="19" cy="-33" r="3.6" fill="#f2bd94"/></g>
   <g class="arms"><path d="M-5-42-18-62M7-42 21-62" stroke="#c93614" stroke-width="6.5" stroke-linecap="round"/><circle cx="-19" cy="-65" r="3.8" fill="#f2bd94"/><circle cx="22" cy="-65" r="3.8" fill="#f2bd94"/></g>
   <circle cx="2" cy="-57" r="9.5" fill="#f2bd94"/><path d="M-9-58a11 11 0 0 1 22 0Z" fill="#1d4fc4"/><rect x="-9" y="-60" width="23" height="4.5" rx="2" fill="#fff"/><circle cx="2" cy="-71" r="3.6" fill="#fff"/>
-  <circle cx="7" cy="-53" r="1.4" fill="#22304a"/></g></g>`;
+  <circle cx="7" cy="-53" r="1.4" fill="#22304a"/>${WEAR[wear]?.over || ''}`;
+const climber = (done, wear) => `<g class="me" transform="${place(done)}"><g class="climber">${person(wear)}</g></g>`;
+// Le personnage seul, pour choisir une tenue.
+export const figure = wear => `<svg class="fig" viewBox="-46 -98 92 104" aria-hidden="true">${person(wear)}</svg>`;
 
 const CLOUD = 'M20 300a13 13 0 0 1 20-12 20 20 0 0 1 37 2 12 12 0 0 1 9 22H24a9 9 0 0 1-4-12Z';
 // Nuages : position, taille, vitesse de dérive.
@@ -89,7 +103,7 @@ const fog = `<defs><linearGradient id="fg" x2="0" y2="1"><stop stop-color="#e6ec
 const bolt = '<path class="bolt" d="M120 150 92 214h22l-16 52 46-68h-24l20-48Z" fill="#fff2a8"/>';
 
 // sky : { el, rising } du soleil ; wx : météo ou null ; wind en km/h.
-export function scene(total, { sky, wx = null, wind = 0 }) {
+export function scene(total, { sky, wx = null, wind = 0, wear = null }) {
   const s = section(total), k = skyOf(sky, wx), cover = wx?.clouds || 0, alt = altitude(s.from);
   const z = ZONES[zoneOf(total)];
   const span = s.to - s.from, done = progress(total, s);
@@ -117,7 +131,7 @@ export function scene(total, { sky, wx = null, wind = 0 }) {
   ${k.dark > .02 ? `<rect y="-600" width="390" height="1160" fill="#07123a" opacity="${k.dark.toFixed(2)}"/>` : ''}
   ${cover === 3 ? '<rect y="-600" width="390" height="1160" fill="#33425c" opacity=".16"/>' : ''}${wx?.fx === 'fog' ? fog : ''}
   ${s.camp ? tent(ex + 34, ey - 6) : ''}<g transform="translate(${ex} ${ey + 6})"><path d="M0 4v-64" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path class="flag" d="M1-60 31-50 1-39Z" fill="#f04a23"/></g>
-  ${climber(done)}${wx ? falling(wx, wind) : ''}${wx?.fx === 'storm' ? bolt : ''}</svg>`;
+  ${climber(done, wear)}${wx ? falling(wx, wind) : ''}${wx?.fx === 'storm' ? bolt : ''}</svg>`;
 }
 
 // --- Objets de collection, 48 × 48 ---
