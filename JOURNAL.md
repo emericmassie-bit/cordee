@@ -1,0 +1,21 @@
+# Journal de Cordée
+
+Une ligne par mise en ligne, la plus récente en haut. Chaque conversation la complète : c'est le fil commun.
+
+## Points ouverts
+- Android : l'installation réelle reste à confirmer sur un vrai téléphone (testée seulement en simulation).
+- iPhone : bande vide sous le menu tant que le bug WebKit 313800 n'est pas corrigé par Apple.
+- La date de départ proposée à une nouvelle personne est le 1er janvier 2027, à changer à la main.
+- Sur ordinateur, l'app fonctionne mais l'affichage est étiré.
+
+## Versions
+| Version | Date | Contenu |
+|---|---|---|
+| cordee-8 | 2027-01-01 | Premier écran adapté à Android, iPhone, navigateurs intégrés et ordinateur ; bouton « Installer » |
+| cordee-7 | 2027-01-01 | iPhone : bande du bas à la couleur de l'écran, hauteur remesurée en continu |
+| cordee-6 | 2027-01-01 | iPhone : plus aucun contenu dans la bande non dessinée |
+| cordee-5 | 2027-01-01 | Message du jour : 184 messages, dont 68 citations vérifiées |
+| cordee-4 | 2027-01-01 | Menu du bas rapproché du bord (remplacé par la version 6) |
+| cordee-3 | 2027-01-01 | Ciel selon l'heure et la météo réelles de la ville choisie |
+| cordee-2 | 2027-01-01 | Validation à partir de 21 h, marche animée, feu d'artifice |
+| cordee-1 | 2027-01-01 | Première version : série, niveaux, badges, coffres, carnet, envie de boire |

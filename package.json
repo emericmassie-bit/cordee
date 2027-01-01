@@ -1,1 +1,1 @@
-{"name":"cordee","private":true,"type":"module","scripts":{"test":"node --test"}}
+{"name":"cordee","private":true,"type":"module","scripts":{"test":"node --test","parcours":"node tests/parcours/run.cjs"}}

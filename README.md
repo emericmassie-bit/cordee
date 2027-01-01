@@ -12,3 +12,5 @@ Seul appel externe, si une ville est choisie : la météo d'[Open-Meteo](https:/
 
 **À chaque mise en ligne, changer `VERSION` dans `sw.js`**, sinon les téléphones gardent l'ancienne version.
 La nouvelle version apparaît à l'ouverture suivante de l'app.
+
+Règles du projet et méthode de publication : `CLAUDE.md`. Historique : `JOURNAL.md`. Parcours d'écran : `npm run parcours`.
