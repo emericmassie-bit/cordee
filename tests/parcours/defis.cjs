@@ -7,7 +7,7 @@ const { chromium, devices } = require('playwright'); const assert = require('ass
   const mk = async (n, opt = {}, state = {}) => {
     const c = await b.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'fr-FR', timezoneId: 'Europe/Paris', serviceWorkers: 'block', ...opt }), p = await c.newPage(); p.setDefaultTimeout(4000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
     await p.clock.install({ time: new Date(`${iso(n)}T12:00:00+01:00`) });
-    await p.addInitScript(s => { if (!localStorage['cordee.v1']) localStorage['cordee.v1'] = s; }, JSON.stringify({ v: 1, ready: true, start: '2027-01-01', perDay: 2, price: 3.5, days: Object.fromEntries(Array.from({ length: n }, (_, i) => [iso(i), { s: 'ok' }])), items: [], urges: [], reasons: ['Mieux dormir', '<b>x</b>'], ...state }));
+    await p.addInitScript(s => { if (!localStorage['cordee.v1']) localStorage['cordee.v1'] = s; }, JSON.stringify({ v: 1, ready: true, start: '2027-01-01', perDay: 2, price: 3.5, goals: [{ from: '2027-01-01', days: 3, cap: 10 }], kept: [], review: '2099-12', days: Object.fromEntries(Array.from({ length: n }, (_, i) => [iso(i), { s: 'ok' }])), items: [], urges: [], reasons: ['Mieux dormir', '<b>x</b>'], ...state }));
     await p.goto('http://localhost:8123/'); return p;
   };
   const open = p => p.click('[data-act=quest]'), next = p => p.click('.nav2 .sun'), h = p => p.textContent('.defi h2');
@@ -18,7 +18,7 @@ const { chromium, devices } = require('playwright'); const assert = require('ass
   const all = async (w, hgt, scheme) => {
     const p = await mk(0, { viewport: { width: w, height: hgt }, colorScheme: scheme });
     for (let id = 0; id < 21; id++) {
-      await p.evaluate(([s, t]) => { localStorage['cordee.v1'] = s; localStorage['cordee.message'] = t; }, [JSON.stringify({ v: 1, ready: true, start: '2027-01-01', perDay: 2, price: 3.5, days: {}, items: [], urges: [], reasons: ['Mieux dormir'] }), iso(dayOf(id))]);
+      await p.evaluate(([s, t]) => { localStorage['cordee.v1'] = s; localStorage['cordee.message'] = t; }, [JSON.stringify({ v: 1, ready: true, start: '2027-01-01', perDay: 2, price: 3.5, goals: [{ from: '2027-01-01', days: 3, cap: 10 }], kept: [], review: '2099-12', days: {}, items: [], urges: [], reasons: ['Mieux dormir'] }), iso(dayOf(id))]);
       await p.clock.setSystemTime(new Date(`${iso(dayOf(id))}T12:00:00+01:00`)); await p.reload(); await p.keyboard.press('Escape'); await open(p);
       const kinds = [1, 11].includes(id) ? (id === 1 ? 6 : 1) : id === 6 ? 3 : 1;
       for (let r = 0; r < kinds; r++) {
@@ -48,11 +48,11 @@ const { chromium, devices } = require('playwright'); const assert = require('ass
   };
   const tools = async () => {
     let n = dayOf(3), p = await mk(n, {}, { days: { [iso(n)]: { note: 'Avant' } } }); await p.keyboard.press('Escape'); await open(p); await next(p); await p.fill('textarea', 'Le <i>soleil</i>'); await p.click('.nav2 .alt2'); await next(p); assert.equal(await p.inputValue('textarea'), 'Le <i>soleil</i>'); await p.click('[data-act=gdone]'); assert.equal((await saved(p, n)).note, 'Avant\nLe <i>soleil</i>');
-    await p.click('[data-act=slip]'); await p.click('text=Stress'); await p.click('#sheet .btn'); assert.equal((await saved(p, n)).note, 'Avant\nLe <i>soleil</i>\nStress', 'la note survit à un écart'); await p.context().close();
+    await p.click('[data-act=slip]'); await p.click('#sheet .btn'); { const d = await saved(p, n); assert.equal(d.note, 'Avant\nLe <i>soleil</i>', 'la note survit à un jour avec alcool'); assert(d.quest && d.n === 1); } await p.context().close();
     n = dayOf(17); p = await mk(n); await open(p); await p.click('text=Soirée'); await next(p); await p.click('text=Partir plus tôt'); await next(p); assert.equal(await p.textContent('.fort'), 'Soirée : partir plus tôt'); await p.click('[data-act=gdone]'); assert.match((await saved(p, n)).note, /Soirée : partir plus tôt/); await p.context().close();
     n = dayOf(4); p = await mk(n); await open(p); await p.fill('[name=bed]', '00:10'); assert.match(await p.textContent('#bed'), /23 h 40/); await p.context().close();
     n = dayOf(14); p = await mk(n); await open(p); assert.match(await p.textContent('.fort'), /7,00/); await p.context().close();
-    n = dayOf(15); p = await mk(n); await p.evaluate(() => { navigator.share = async d => { window.sent = d.text; }; }); await open(p); await next(p); await p.click('.envois button'); assert.match(await p.evaluate(() => window.sent), n > 1 ? new RegExp(`${n} jours`) : /pause/); await p.context().close();
+    n = dayOf(15); p = await mk(n); await p.evaluate(() => { navigator.share = async d => { window.sent = d.text; }; }); await open(p); await next(p); await p.click('.envois button'); assert.match(await p.evaluate(() => window.sent), n > 1 ? new RegExp(`${n} jours`) : /boire moins/); await p.context().close();
     n = dayOf(12); p = await mk(n); await open(p); await next(p); await p.clock.runFor(21000); assert.match(await p.textContent('#gn'), /3 sur 10/); await p.clock.runFor(80000); assert.match(await p.textContent('#gn'), /fait/); await p.context().close();
     n = dayOf(20); p = await mk(n); await open(p); assert.equal(await p.locator('.defi .chip b').count(), 0, 'html injecté'); await p.click('[data-act=reasons]'); await p.click('#sheet >> text=Mes proches'); await p.click('#sheet .btn'); assert.match(await p.textContent('.defi .chips'), /Mes proches/); await p.context().close();
     // Passage de minuit pendant le guide : le défi compte pour son jour.

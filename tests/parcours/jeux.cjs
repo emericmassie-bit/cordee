@@ -11,7 +11,7 @@ const { chromium, devices } = require('playwright'); const assert = require('ass
     const c = await b.newContext({ ...devices['iPhone 13'], viewport: { width: w, height: h }, locale: 'fr-FR', timezoneId: 'Europe/Paris', serviceWorkers: 'block', reducedMotion: calm ? 'reduce' : 'no-preference', colorScheme: dark ? 'dark' : 'light' }), p = await c.newPage();
     p.setDefaultTimeout(4000); p.on('pageerror', e => errs.push(`${game} : ${e.stack}`));
     await p.clock.install({ time: new Date(k + 'T21:30:00+01:00') });
-    await p.addInitScript(s => { localStorage['cordee.v1'] ||= s; }, JSON.stringify({ v: 1, ready: true, start: '2027-01-01', perDay: 2, price: 3, days, items: [], urges: [] }));
+    await p.addInitScript(s => { localStorage['cordee.v1'] ||= s; }, JSON.stringify({ v: 1, ready: true, start: '2027-01-01', perDay: 2, price: 3, goals: [{ from: '2027-01-01', days: 3, cap: 10 }], kept: [], review: '2099-12', days, items: [], urges: [] }));
     await p.goto('http://localhost:8123/'); await p.clock.pauseAt(new Date(k + 'T21:30:02+01:00'));
     p.calm = calm; p.k = k; p.state = () => p.evaluate(() => JSON.parse(localStorage['cordee.v1'])); p.game = async () => (await p.state()).days[k].game;
     p.shot = async s => { await p.waitForTimeout(250); await p.screenshot({ path: `${O}${s}.png` }); };

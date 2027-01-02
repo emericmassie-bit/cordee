@@ -5,7 +5,7 @@ const { chromium } = require('playwright'); const assert = require('assert');
   const run = async (name, standalone, h, want, sheet) => {
     const c = await b.newContext({ viewport: { width: 402, height: h }, screen: { width: 402, height: 874 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: 'fr-FR' }), p = await c.newPage(), cdp = await c.newCDPSession(p);
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 62, bottom: 34 } });
-    await p.addInitScript(s => { if (s) Object.defineProperty(navigator, 'standalone', { value: true }); localStorage['cordee.v1'] = JSON.stringify({ v: 1, ready: true, start: new Date().toLocaleDateString('sv'), perDay: 2, price: 3, days: {}, items: [], urges: [] }); }, standalone);
+    await p.addInitScript(s => { if (s) Object.defineProperty(navigator, 'standalone', { value: true }); localStorage['cordee.v1'] = JSON.stringify({ v: 1, ready: true, start: new Date().toLocaleDateString('sv'), perDay: 2, price: 3, goals: [{ from: '2027-01-01', days: 3, cap: 10 }], kept: [], review: '2099-12', days: {}, items: [], urges: [] }); }, standalone);
     await p.goto('http://localhost:8123/'); const nav = () => p.evaluate(() => [document.querySelector('nav').getBoundingClientRect().bottom, getComputedStyle(document.querySelector('nav')).paddingBottom]);
     const [bot, pad] = await nav(); assert.equal(bot, want, name); assert.equal(pad, name==='iOS tronqué'?'8px':'20px');
     await p.screenshot({ path: SHOTS + '/gap-' + h + '.png' }); await p.click('.meteo'); await p.waitForTimeout(400); assert.equal(await p.evaluate(() => document.querySelector('#sheet').getBoundingClientRect().bottom), want, name + ' feuille');

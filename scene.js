@@ -1,6 +1,6 @@
-// Décor de l'écran principal : le grimpeur va d'une étape à la suivante,
-// le paysage change avec l'altitude et l'heure.
-import { altitude, section } from './logic.js';
+// Décor de l'écran principal : le grimpeur va d'un camp au suivant sur la montagne du mois,
+// le paysage change avec la progression et l'heure. m : un mois de compute(), ou { days, goal }.
+import { section, CAMPS } from './logic.js';
 
 // Palettes de référence ; le ciel affiché est un mélange continu selon la hauteur du soleil.
 const SKIES = {
@@ -19,15 +19,15 @@ function skyOf({ el, rising }, wx) {
 }
 
 const ZONES = [
-  { top: 1130, back: '#4f9a5b', ground: '#79c257', edge: '#a4dd74', path: '#f4e3b8', props: 'vallee' },
-  { top: 1800, back: '#256a4b', ground: '#3f9157', edge: '#69b46b', path: '#ecd9aa', props: 'foret' },
-  { top: 2372, back: '#6d9c5c', ground: '#9dbd57', edge: '#c9dc7c', path: '#f6ecc8', props: 'alpage' },
-  { top: 3835, back: '#5f6f86', ground: '#8492a6', edge: '#b4bfcd', path: '#e9edf2', props: 'roche' },
-  { top: 9999, back: '#a9c8ea', ground: '#e8f2fd', edge: '#ffffff', path: '#9fc0e4', props: 'neige' },
+  { back: '#4f9a5b', ground: '#79c257', edge: '#a4dd74', path: '#f4e3b8', props: 'vallee' },
+  { back: '#256a4b', ground: '#3f9157', edge: '#69b46b', path: '#ecd9aa', props: 'foret' },
+  { back: '#6d9c5c', ground: '#9dbd57', edge: '#c9dc7c', path: '#f6ecc8', props: 'alpage' },
+  { back: '#5f6f86', ground: '#8492a6', edge: '#b4bfcd', path: '#e9edf2', props: 'roche' },
+  { back: '#a9c8ea', ground: '#e8f2fd', edge: '#ffffff', path: '#9fc0e4', props: 'neige' },
 ];
 
 // Numéro du décor affiché, de 0 (vallée) à 4 (neige).
-export const zoneOf = total => ZONES.findIndex(o => altitude(section(total).from) < o.top);
+export const zoneOf = m => section(m).zone;
 
 // Courbe du sol (Bézier cubique) et point à la position t.
 const P = [[-20, 452], [110, 446], [200, 366], [410, 330]];
@@ -49,7 +49,7 @@ const PROPS = {
 // Position du grimpeur : done = 0 au départ du tronçon, 1 à son dernier jour, au-delà du drapeau ensuite.
 const T0 = .2, T1 = .8, pos = t => at(T0 + (T1 - T0) * t);
 const place = done => { const [x, y] = pos(done * .86); return `translate(${x} ${y + 8})`; };
-export const progress = (total, s = section(total)) => Math.min(1, (total - s.from) / (s.to - s.from));
+export const progress = (m, s = section(m)) => Math.min(1, (m.days - s.from) / (s.to - s.from));
 // Fait avancer le grimpeur d'un dessin déjà affiché. step : phase de la foulée, null à l'arrêt.
 export function pose(svg, done, step = null) {
   svg.querySelector('.me').setAttribute('transform', place(done));
@@ -103,11 +103,11 @@ const fog = `<defs><linearGradient id="fg" x2="0" y2="1"><stop stop-color="#e6ec
 const bolt = '<path class="bolt" d="M120 150 92 214h22l-16 52 46-68h-24l20-48Z" fill="#fff2a8"/>';
 
 // sky : { el, rising } du soleil ; wx : météo ou null ; wind en km/h.
-export function scene(total, { sky, wx = null, wind = 0, wear = null }) {
-  const s = section(total), k = skyOf(sky, wx), cover = wx?.clouds || 0, alt = altitude(s.from);
-  const z = ZONES[zoneOf(total)];
-  const span = s.to - s.from, done = progress(total, s);
-  const t = Math.min(1, (alt - 1008) / 3798), grow = .68 + t * .22, [ex, ey] = pos(1);
+export function scene(m, { sky, wx = null, wind = 0, wear = null }) {
+  const s = section(m), k = skyOf(sky, wx), cover = wx?.clouds || 0;
+  const z = ZONES[s.zone];
+  const span = s.to - s.from, done = progress(m, s);
+  const grow = .68 + s.zone / CAMPS * .22, [ex, ey] = pos(1);
   const dots = Array.from({ length: span - 1 }, (_, i) => { const [x, y] = pos((i + 1) / span * .86); return `<circle cx="${x}" cy="${y + 9}" r="3.4" fill="${i < done * span ? '#f04a23' : '#fff'}"/>`; }).join('');
   const night = clamp((-5 - sky.el) / 6), stars = night && cover < 3 ? `<g opacity="${night}">${Array.from({ length: 34 }, (_, i) => `<circle cx="${i * 97 % 390}" cy="${i * 53 % 250}" r="${i % 4 ? .9 : 1.6}" fill="#fff" opacity="${.4 + i % 3 * .25}"/>`).join('')}</g>` : '';
   // Le soleil descend derrière la montagne, la lune prend le relais.
@@ -132,6 +132,14 @@ export function scene(total, { sky, wx = null, wind = 0, wear = null }) {
   ${cover === 3 ? '<rect y="-600" width="390" height="1160" fill="#33425c" opacity=".16"/>' : ''}${wx?.fx === 'fog' ? fog : ''}
   ${s.camp ? tent(ex + 34, ey - 6) : ''}<g transform="translate(${ex} ${ey + 6})"><path d="M0 4v-64" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path class="flag" d="M1-60 31-50 1-39Z" fill="#f04a23"/></g>
   ${climber(done, wear)}${wx ? falling(wx, wind) : ''}${wx?.fx === 'storm' ? bolt : ''}</svg>`;
+}
+
+// Un sommet de la collection. i : 0 à 11, de plus en plus haut ; camp : 0 à CAMPS ; top : sommet atteint ; on : mois vécu.
+export function peak(i, { camp = 0, top = false, on = true } = {}) {
+  const h = 30 + i * 2.3, y = 66 - h, w = 34 + i, x = 50, f = top ? 1 : camp / (CAMPS + 1), snow = i > 4, c = on ? ['#3f9157', '#2c7347'] : ['#9aa8ba', '#8494a8'], r = on && snow ? ['#8492a6', '#66758c'] : c;
+  return `<svg viewBox="0 0 100 70" aria-hidden="true"><path d="M${x - w} 66 ${x - w * .45} ${y + h * .5} ${x - w * .3} ${y + h * .44} ${x} ${y} ${x + w * .34} ${y + h * .42} ${x + w * .5} ${y + h * .4} ${x + w} 66Z" fill="${r[0]}"/><path d="M${x} ${y} ${x + w * .34} ${y + h * .42} ${x + w * .5} ${y + h * .4} ${x + w} 66H${x + 8}L${x - 4} ${y + h * .55}Z" fill="${r[1]}"/>
+    ${snow ? `<path d="M${x} ${y} ${x + w * .2} ${y + h * .25} ${x + w * .08} ${y + h * .2} ${x} ${y + h * .32} ${x - w * .08} ${y + h * .22} ${x - w * .17} ${y + h * .25}Z" fill="#fff"/>` : ''}
+    ${on && !top ? `<circle cx="${x - w * .9 * (1 - f)}" cy="${66 - h * f * .9}" r="4.500" fill="#f04a23" stroke="#fff" stroke-width="1.600"/>` : ''}${top ? `<path d="M${x} ${y + 1}v-16" stroke="#22304a" stroke-width="2"/><path d="M${x + .6} ${y - 15}l13 4.500-13 4.500Z" fill="#f04a23"/>` : ''}</svg>`;
 }
 
 // --- Objets de collection, 48 × 48 ---

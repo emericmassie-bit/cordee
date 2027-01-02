@@ -10,7 +10,7 @@ const { chromium, devices } = require('playwright'); const assert = require('ass
       if (u.includes('/v1/search')) return r.fulfill({ headers: h, json: u.includes('zzz') ? {} : { results: [{ name: 'Ville<b>Test', latitude: 48.8566, longitude: 2.3522, admin2: 'Dépt', country: 'France' }, { name: 'Autre', latitude: 45, longitude: 3, country: 'France' }] } });
       return r.fulfill({ headers: h, json: { current: { temperature_2m: o.temp ?? 7.4, weather_code: p.code ?? code, wind_speed_10m: o.wind ?? 12 } } }); });
     await p.clock.install({ time: new Date(time) });
-    await p.addInitScript(([n, pl]) => { if (localStorage['cordee.v1']) return; const o = {}; for (let i = 0; i < n; i++) { const t = new Date(Date.UTC(2027, 0, 1 + i)); o[t.toISOString().slice(0, 10)] = { s: 'ok' }; } localStorage['cordee.v1'] = JSON.stringify({ v: 1, ready: true, start: '2027-01-01', perDay: 2, price: 3, days: o, items: [], urges: [], ...(pl ? { place: pl } : {}) }); }, [n, o.noplace ? null : { name: 'Testville', lat: 48.9, lon: 2.4 }]);
+    await p.addInitScript(([n, pl]) => { if (localStorage['cordee.v1']) return; const o = {}; for (let i = 0; i < n; i++) { const t = new Date(Date.UTC(2027, 0, 1 + i)); o[t.toISOString().slice(0, 10)] = { s: 'ok' }; } localStorage['cordee.v1'] = JSON.stringify({ v: 1, ready: true, start: '2027-01-01', perDay: 2, price: 3, goals: [{ from: '2027-01-01', days: 3, cap: 10 }], kept: [], review: '2099-12', days: o, items: [], urges: [], ...(pl ? { place: pl } : {}) }); }, [n, o.noplace ? null : { name: 'Testville', lat: 48.9, lon: 2.4 }]);
     await p.goto('http://localhost:8123/'); await p.waitForTimeout(250); await p.keyboard.press('Escape'); return p;
   };
   const shot = (p, n) => p.screenshot({ path: O + n + '.png' });

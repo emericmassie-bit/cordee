@@ -1,7 +1,7 @@
 // Message du jour : une fois par jour, relecture, aucun débordement.
 const SHOTS = process.env.SHOTS || require('os').tmpdir();
 const {chromium}=require('playwright'),assert=require('assert/strict');const D=SHOTS + '/m-';
-(async()=>{const b=await chromium.launch();const st={v:1,ready:true,start:'2027-01-01',perDay:2,price:3,days:{'2027-01-01':{s:'ok'}},reasons:['Mieux dormir','Mes proches']};
+(async()=>{const b=await chromium.launch();const st={v:1,ready:true,start:'2027-01-01',perDay:2,price:3,goals:[{from:'2027-01-01',days:3,cap:10}],kept:[],review:'2099-12',days:{'2027-01-01':{s:'ok'}},reasons:['Mieux dormir','Mes proches']};
 const errs=[];
 const c=await b.newContext({viewport:{width:390,height:844},locale:'fr-FR',timezoneId:'Europe/Paris'});const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()==='error'&&errs.push(m.text()));
 await p.addInitScript(s=>{localStorage['cordee.v1']??=s},JSON.stringify(st));

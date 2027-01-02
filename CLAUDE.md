@@ -1,17 +1,17 @@
 # Cordée : mémoire du projet
 
-App web (PWA) qui aide à suivre ses jours sans alcool, façon ascension du mont Blanc. HTML, CSS et modules JS simples : ni framework, ni compilation, ni dépendance.
+App web (PWA) qui aide à **boire moins, pas à arrêter** : un objectif par semaine, un sommet par mois, et un verre ne fait jamais rien perdre. HTML, CSS et modules JS simples : ni framework, ni compilation, ni dépendance.
 En ligne : https://emericmassie-bit.github.io/cordee/ (GitHub Pages, branche `main`, racine).
 Lis aussi `JOURNAL.md` : versions publiées et points ouverts.
 
 **Ce dépôt est public.** N'y mets aucune information personnelle : nom, adresse, habitudes, captures d'écran de téléphone.
 
 ## Conversations
-Une conversation par sujet : 5.0 Principale (décisions, priorités), 5.1 Correctifs et affichage, 5.2 Améliorations, 5.3 Nouvelles fonctionnalités, 5.4 Messages du jour, puis 5.5 et suivantes pour une grosse nouveauté.
+Une conversation par sujet : 5.0 Principale (décisions, priorités), 5.1 Correctifs et affichage, 5.2 Améliorations, 5.3 Nouvelles fonctionnalités, 5.4 Messages du jour, 5.5 Objectifs à la semaine et au mois, puis 5.6 et suivantes pour une grosse nouveauté.
 Si une demande relève d'un autre sujet, dis-le en une phrase ; traite-la si la personne préfère rester ici.
 
 ## Fichiers
-- `logic.js` : règles du jeu, pures et testées (`compute`, `sanitize`, `newState`, `platform`…)
+- `logic.js` : règles du jeu, pures et testées (`compute`, `goalFor`, `weekOf`, `monthOf`, `sanitize`, `platform`…)
 - `app.js` : écrans et actions (`ACT` pour les clics, `FORM` pour les formulaires), boîtes `sheet()` et `full()`
 - `scene.js` : dessins SVG ; `ciel.js` : soleil et météo Open-Meteo ; `messages.js` : message du jour et sources
 - `boulets.js` : les Boulets, bouteilles satiriques (personnages, phrases, dessins)
@@ -21,14 +21,20 @@ Si une demande relève d'un autre sujet, dis-le en une phrase ; traite-la si la 
 
 ## Règles décidées
 - Français, tutoiement, tournures non genrées, ton encourageant, jamais culpabilisant.
-- Validation du jour à partir de 21 h ; un jour passé se valide à toute heure. Un oubli ne casse pas la série.
-- Un écart remet la série à zéro, mais garde niveau, badges et altitude.
+- Validation du jour à partir de 21 h ; un jour passé se valide à toute heure.
+- **Semaine** (lundi à dimanche) : deux objectifs réglables, 3 jours sans alcool et 10 verres au plus par défaut. 10 est un plafond, pas un but : toujours le dire ainsi. Objectif de jours atteint : un coffre. Plafond respecté, semaine finie et entièrement notée : 100 XP.
+- **Mois** : une montagne par mois civil (`MOUNTAINS`, mont Blanc en décembre), quatre camps, sommet à objectif × jours du mois / 7, dans n'importe quel ordre. Bilan au passage du mois suivant : garder, monter ou baisser.
+- **Un jour avec alcool ne retire rien** : ni XP, ni niveau, ni badge, ni montagne, et ne rapporte rien. Au-delà du plafond, information neutre. Semaine ou sommet manqué : aucun commentaire. Pas de mot « écart », pas de couleur d'alerte, pas de série de jours « de suite ».
+- **Changer d'objectif** : une baisse d'exigence vaut tout de suite, une hausse à la semaine et au mois suivants. `goalFor` prend l'objectif le moins exigeant de la période ; le passé garde les siens.
+- Semaine ou mois commencé en route : objectif de jours réduit en proportion, au moins 1.
+- Un ancien jour avec alcool sans nombre reste « verres non notés » : ne jamais inventer un chiffre.
+- Les badges « de suite » et « Repartir » (`old`) ne se gagnent plus ; ceux d'avant la version 12 sont gardés dans `kept`.
 - Données seulement sur le téléphone : pas de compte, pas de mesure d'audience. Seul appel externe : la météo, avec une position arrondie.
-- L'encadré « Besoin d'aide » (sevrage, 15, 112, Alcool Info Service) reste dans « Moi ».
-- Les Boulets : on se moque de l'alcool et de ses arguments, jamais des gens. Ni marque, ni dessin appétissant, ni promesse de santé. Absents les jours d'écart et de « J'ai envie de boire » ; masquables dans « Moi ».
-- Mini-jeux : facultatifs, deux essais par jour sobre, l'essai compte dès le lancement. Un échec ne touche jamais la journée. Une victoire donne un bouchon (jamais d'XP), les bouchons débloquent des tenues.
+- L'encadré « Besoin d'aide » (sevrage, 15, 112, Alcool Info Service) reste dans « Moi », et dit que réduire brusquement peut aussi provoquer un sevrage.
+- Les Boulets : on se moque de l'alcool et de ses arguments, jamais des gens. Ni marque, ni dessin appétissant, ni promesse de santé. Absents les jours avec alcool et de « J'ai envie de boire » ; masquables dans « Moi ».
+- Mini-jeux : facultatifs, deux essais par jour sans alcool, l'essai compte dès le lancement. Un échec ne touche jamais la journée. Une victoire donne un bouchon (jamais d'XP), les bouchons débloquent des tenues.
 - Défi du jour : un appui ouvre son guide, jamais une validation directe. « Défi relevé » ou « C'est déjà fait » le valide. Recettes sans aucun alcool, sans nom ni allure de cocktail alcoolisé.
-- Messages : une citation est recopiée mot pour mot d'une page réellement lue, avec auteur et lien ; traduite, elle est marquée. Un fait médical ou chiffré a une source et reste prudent. Ne jamais inventer une citation. Contrôle : `node tests/citations.mjs DOSSIER`.
+- Messages : ils parlent de boire moins, sans supposer un arrêt total. Une citation est recopiée mot pour mot d'une page réellement lue, avec auteur et lien ; traduite, elle est marquée. Un fait médical ou chiffré a une source et reste prudent. Ne jamais inventer une citation. Contrôle : `node tests/citations.mjs DOSSIER`.
 
 ## Pièges connus
 - **`VERSION` dans `sw.js` change à chaque mise en ligne de l'app**, et tout nouveau fichier servi s'ajoute à `FILES`. Sinon les téléphones gardent l'ancienne version. Inutile si seuls la documentation ou les tests changent.
