@@ -13,7 +13,7 @@ Une ligne par mise en ligne, la plus récente en haut. Chaque conversation la co
 ## Versions
 | Version | Date | Contenu |
 |---|---|---|
-| cordee-12 | 2027-01-02 | Boire moins plutôt qu'arrêter : objectif par semaine, montagne par mois, nombre de verres, bilan du mois ; un verre ne fait plus rien perdre |
+| cordee-12 | 2027-01-02 | Boire moins plutôt qu'arrêter : objectif par semaine, montagne par mois, nombre de verres, bilan du mois, récompense quand on boit moins que le mois d'avant, fête de la semaine ; un verre ne fait plus rien perdre |
 | cordee-11 | 2027-01-01 | Le défi du jour ouvre un guide animé, étape par étape : six boissons sans alcool, trois plats, minuteurs et petits outils |
 | cordee-10 | 2027-01-01 | Quatre mini-jeux du soir (deux essais), bouchons et huit tenues pour le personnage |
 | cordee-9 | 2027-01-01 | Les Boulets : chaque jour, une bouteille ridicule tente de suivre l'ascension ; masquables dans « Moi » |

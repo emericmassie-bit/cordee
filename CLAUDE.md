@@ -24,6 +24,8 @@ Si une demande relève d'un autre sujet, dis-le en une phrase ; traite-la si la 
 - Validation du jour à partir de 21 h ; un jour passé se valide à toute heure.
 - **Semaine** (lundi à dimanche) : deux objectifs réglables, 3 jours sans alcool et 10 verres au plus par défaut. 10 est un plafond, pas un but : toujours le dire ainsi. Objectif de jours atteint : un coffre. Plafond respecté, semaine finie et entièrement notée : 100 XP.
 - **Mois** : une montagne par mois civil (`MOUNTAINS`, mont Blanc en décembre), quatre camps, sommet à objectif × jours du mois / 7, dans n'importe quel ordre. Bilan au passage du mois suivant : garder, monter ou baisser.
+- **Moins que le mois d'avant** (`lessOf`) : moyenne de verres par jour plus basse, ou déjà à la moitié du plafond ou moins, pour ne jamais pousser vers zéro. Mois fini, les deux mois entièrement notés et chiffrés. Gain : un coffre, 200 XP, des badges. Cible dépassée : aucun message.
+- Fête de la semaine finie à la première ouverture de la suivante, seulement si elle a rapporté quelque chose.
 - **Un jour avec alcool ne retire rien** : ni XP, ni niveau, ni badge, ni montagne, et ne rapporte rien. Au-delà du plafond, information neutre. Semaine ou sommet manqué : aucun commentaire. Pas de mot « écart », pas de couleur d'alerte, pas de série de jours « de suite ».
 - **Changer d'objectif** : une baisse d'exigence vaut tout de suite, une hausse à la semaine et au mois suivants. `goalFor` prend l'objectif le moins exigeant de la période ; le passé garde les siens.
 - Semaine ou mois commencé en route : objectif de jours réduit en proportion, au moins 1.

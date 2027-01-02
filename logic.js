@@ -4,7 +4,7 @@
 import { cleanPlace } from './ciel.js';
 
 export const DEFAULT_START = '2027-01-01';
-export const XP = { day: 100, quest: 30, urge: 40, badge: 50, cap: 100 };
+export const XP = { day: 100, quest: 30, urge: 40, badge: 50, cap: 100, less: 200 };
 export const UNLOCK_HOUR = 21; // une journée ne se valide que le soir, ou plus tard
 export const URGES_PER_DAY = 3; // envies récompensées par jour
 
@@ -75,6 +75,10 @@ export const BADGES = [
   B('a3', '▲ 3', 'Trois sommets', '3 sommets atteints', s => s.summits, 3),
   B('a6', '▲ 6', 'Six sommets', '6 sommets atteints', s => s.summits, 6),
   B('a12', '▲ 12', 'Douze sommets', '12 sommets atteints', s => s.summits, 12),
+  B('l1', '↓ 1', 'Moins qu’avant', 'Un mois avec moins de verres', s => s.less, 1),
+  B('l3', '↓ 3', 'Main légère', '3 mois réussis', s => s.less, 3),
+  B('l6', '↓ 6', 'Nouveau cap', '6 mois réussis', s => s.less, 6),
+  B('l12', '↓ 12', 'Douze mois légers', '12 mois réussis', s => s.less, 12),
   B('t10', '10', 'Dix en poche', '10 jours au total', s => s.total, 10),
   B('t50', '50', 'Cinquante', '50 jours au total', s => s.total, 50),
   B('t100', '100', 'Cent jours', '100 jours au total', s => s.total, 100),
@@ -157,6 +161,15 @@ export function monthOf(state, m, today) {
   return { ...t, month: m, goal, mountain, top, over: to < today, camp: Math.min(CAMPS, Math.floor(t.days * (CAMPS + 1) / goal)),
     alt: Math.round(mountain.alt * Math.min(1, t.days / goal)) };
 }
+// Boire moins que le mois d'avant, en moyenne par jour. target : verres à ne pas dépasser, null si le mois d'avant ne permet
+// pas de comparer. Déjà à la moitié du plafond ou moins, on tient : la cible ne descend jamais plus bas.
+// less : mois fini, entièrement noté et chiffré, cible respectée.
+export const REF_DAYS = 14; // mois de référence commencé en route : jours au minimum
+export function lessOf(m, prev, cap) {
+  if (!prev || prev.avail < REF_DAYS || prev.blank || prev.unknown) return { target: null, less: false };
+  const target = Math.max(Math.ceil(prev.drinks * m.avail / prev.avail) - 1, Math.floor(cap / 2 * m.avail / 7));
+  return { target, less: m.over && !m.blank && !m.unknown && m.drinks <= target };
+}
 // Tronçon affiché : de camp en camp. zone : numéro du décor. to === goal : le drapeau est celui du sommet.
 export function section({ days, goal }) {
   const n = Math.min(days, goal - 1), edge = i => Math.ceil(goal * i / (CAMPS + 1));
@@ -231,7 +244,10 @@ export function compute(state, today) {
     } else if (k < today) pending.push(k);
   }
   for (let k = weekStart(state.start); k <= today; k = addDays(k, 7)) weeks.push(weekOf(state, k, today));
-  for (let m = state.start.slice(0, 7); m <= today.slice(0, 7); m = monthAdd(m, 1)) months.push(monthOf(state, m, today));
+  for (let m = state.start.slice(0, 7); m <= today.slice(0, 7); m = monthAdd(m, 1)) {
+    const o = monthOf(state, m, today);
+    months.push({ ...o, ...lessOf(o, months.at(-1), goalFor(state, o.from, o.to).cap) });
+  }
   const perDate = {};
   for (const u of state.urges) perDate[u] = (perDate[u] || 0) + 1;
   const paidUrges = Object.values(perDate).reduce((a, n) => a + Math.min(n, URGES_PER_DAY), 0);
@@ -240,17 +256,17 @@ export function compute(state, today) {
   // Les badges prennent une base qui ne peut que monter : les seuls jours sans alcool.
   const drinks = Math.max(0, before - drunk), okDrinks = total * state.perDay;
   const s = { total, slips, quests, weekends, corks, pending, weeks, months, week: weeks.at(-1), month: months.at(-1),
-    held: weeks.filter(w => w.held).length, capped: weeks.filter(w => w.capped).length, summits: months.filter(m => m.top).length,
+    held: weeks.filter(w => w.held).length, capped: weeks.filter(w => w.capped).length, summits: months.filter(m => m.top).length, less: months.filter(m => m.less).length,
     urges: state.urges.length, drinks, saved: drinks * state.price, okDrinks, okSaved: okDrinks * state.price };
   s.badges = BADGES.filter(b => (b.old ? state.kept.includes(b.id) : b.get(s) >= b.goal)).map(b => b.id);
-  s.xp = total * XP.day + quests * XP.quest + paidUrges * XP.urge + s.badges.length * XP.badge + s.capped * XP.cap
+  s.xp = total * XP.day + quests * XP.quest + paidUrges * XP.urge + s.badges.length * XP.badge + s.capped * XP.cap + s.less * XP.less
     + Object.entries(MILESTONES).reduce((a, [n, x]) => a + (total >= n ? x : 0), 0);
   s.outfits = OUTFITS.filter(o => o.corks <= corks).map(o => o.id);
   s.level = 1;
   while (s.xp >= levelXp(s.level + 1)) s.level++;
   s.rank = rankOf(s.level);
   s.levelPct = (s.xp - levelXp(s.level)) / (levelXp(s.level + 1) - levelXp(s.level));
-  const won = Math.max(Math.floor(total / 7), s.held) + s.summits;
+  const won = Math.max(Math.floor(total / 7), s.held) + s.summits + s.less;
   s.chests = Math.max(0, Math.min(won, ITEMS.length * FINISHES.length) - state.items.length);
   return s;
 }

@@ -108,6 +108,8 @@ function count(v, b) {
 }
 const glasses = d => (d.n ? pl(d.n, 'verre') : 'verres non notés');
 const monthName = m => day(`${m}-01`, { month: 'long' });
+const ofMonth = m => monthName(m).replace(/^([ao])?/, (_, v) => (v ? `d’${v}` : 'de ')); // d’avril, de mai
+const range = w => `${day(w.from, w.from.slice(0, 7) === w.to.slice(0, 7) ? { day: 'numeric' } : { day: 'numeric', month: 'short' })} au ${day(w.to, { day: 'numeric', month: 'short' })}`;
 const campName = m => (m.top ? 'Sommet atteint' : m.camp ? `Camp ${m.camp} atteint` : 'Au départ');
 const REPERES = '<p class="small mute">Les repères français : 10 verres par semaine au plus, 2 par jour au plus, et des jours sans alcool (<a href="https://www.sante.fr/node/797821" target="_blank" rel="noopener">sante.fr</a>). C’est un plafond, pas un but à atteindre.</p>';
 const goalFields = () => { const g = L.goalNow(S); return `${step('days', g.days, L.LIMITS.days, 'jours sans alcool par semaine, au moins')}${step('cap', g.cap, L.LIMITS.cap, 'verres par semaine, au plus')}${REPERES}`; };
@@ -152,12 +154,6 @@ const altText = ({ month: m }) => {
 const drunk = w => [(w.drinks || !w.unknown) && pl(w.drinks, 'verre'), w.unknown && `${pl(w.unknown, 'jour')} sans nombre de verres`].filter(Boolean).join(' et ');
 const capText = w => `${drunk(w)} cette semaine${w.unknown && w.drinks <= w.cap ? `, pour un plafond de ${w.cap}.` : w.drinks <= w.cap ? `. Il en reste ${w.cap - w.drinks} dans ton plafond de ${w.cap}.` : `, pour un plafond de ${w.cap}. Tu ne perds rien.`}`;
 const weekText = w => `${w.unknown ? drunk(w) : w.drinks ? `${pl(w.drinks, 'verre')} noté${w.drinks > 1 ? 's' : ''}` : 'Aucun verre noté'}, plafond ${w.cap}`;
-// Le lundi, rappelle ce que la semaine finie a rapporté ; rien si elle n'a rien rapporté.
-function lastWeek() {
-  const w = C.weeks.at(-2);
-  if (!w || L.weekStart(today) !== today || !(w.held || w.capped)) return '';
-  return `<p class="mute">Semaine dernière : ${[w.held && 'objectif tenu', w.capped && `plafond respecté, +${L.XP.cap} XP`].filter(Boolean).join(', ')}.</p>`;
-}
 // Le Boulet du jour : présent tant que la journée n'est pas notée, chassé par la validation.
 // Sa bulle prend la place de l'altitude pendant 7 secondes, pour ne jamais cacher le grimpeur.
 let taps = 0, talkEnd = 0, talkTimer = 0;
@@ -188,9 +184,9 @@ function home() {
   <div class="card">
     ${saveFailed ? '<p class="note" role="alert">Sauvegarde impossible sur ce téléphone. Exporte tes données depuis « Moi ».</p>' : ''}
     ${C.pending.length ? `<button class="note" data-act="pending"><span>${C.pending.length > 1 ? `${C.pending.length} jours à confirmer` : `${day(C.pending[0], { weekday: 'long' })} à confirmer`.replace(/^./, c => c.toUpperCase())}</span><span>Répondre</span></button>` : ''}
-    ${L.reviewDue(S, today) ? `<button class="note" data-act="review"><span>Ton mois de ${monthName(L.reviewDue(S, today))}</span><span>Voir</span></button>` : ''}
+    ${L.reviewDue(S, today) ? `<button class="note" data-act="review"><span>Ton mois ${ofMonth(L.reviewDue(S, today))}</span><span>Voir</span></button>` : ''}
     ${C.chests ? `<button class="note" data-act="chest">${chestIcon}<span style="flex:1">${C.chests > 1 ? `${C.chests} coffres à ouvrir` : 'Un coffre à ouvrir'}</span><span>Ouvrir</span></button>` : ''}
-    ${gameNote()}${main}${lastWeek()}
+    ${gameNote()}${main}
     <div class="two">
       <button class="tile ${d.quest ? 'done' : ''}" data-act="quest"><span>${L.questOf(today)}</span><small>${d.quest ? 'Défi relevé' : 'Défi du jour, 30 XP'}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></small></button>
       <button class="tile sea" data-act="wave"><span>J’ai envie de boire</span><small>10 minutes, 40 XP</small></button>
@@ -208,15 +204,23 @@ function log() {
   return `<header class="head"><h1>Carnet</h1><p>Depuis le ${day(S.start, { day: 'numeric', month: 'long', year: 'numeric' })}</p></header><div class="body">
   <section><div class="month"><button data-act="month" data-v="-1" aria-label="Mois précédent" ${month <= S.start.slice(0, 7) ? 'disabled' : ''}>‹</button><h2>${day(first, { month: 'long', year: 'numeric' })}</h2><button data-act="month" data-v="1" aria-label="Mois suivant" ${month >= today.slice(0, 7) ? 'disabled' : ''}>›</button></div>
   <div class="cal">${['lu', 'ma', 'me', 'je', 've', 'sa', 'di'].map(x => `<span>${x}</span>`).join('')}${'<span></span>'.repeat(pad)}${cells}</div>
-  <div class="key"><span><i style="background:var(--ok)"></i>Sans alcool</span><span><i class="bu"></i>Verres notés</span><span><i style="background:var(--sun)"></i>À confirmer</span></div>${weekList()}</section>
+  <div class="key"><span><i style="background:var(--ok)"></i>Sans alcool</span><span><i class="bu"></i>Verres notés</span><span><i style="background:var(--sun)"></i>À confirmer</span></div>${lessLine()}${weekList()}</section>
   <section class="figs">${[[pl(C.total, 'jour'), 'sans alcool au total'], [pl(C.held, 'semaine'), C.held > 1 ? 'tenues' : 'tenue'], [euro(C.saved), 'économisés environ'], [pl(Math.round(C.drinks), 'verre'), `${Math.round(C.drinks) > 1 ? 'évités' : 'évité'} environ`]].map(([a, b]) => `<div><b>${a}</b><span class="mute">${b}</span></div>`).join('')}</section>
   ${notes()}</div>`;
 }
 // Semaines du mois affiché, la plus récente en haut. Ce qui n'est pas atteint reste un simple nombre.
 function weekList() {
   const l = C.weeks.filter(w => w.to >= `${month}-01` && w.from <= L.monthEnd(month)).reverse();
-  const range = w => `${day(w.from, w.from.slice(0, 7) === w.to.slice(0, 7) ? { day: 'numeric' } : { day: 'numeric', month: 'short' })} au ${day(w.to, { day: 'numeric', month: 'short' })}`;
   return `<ul class="weeks">${l.map(w => `<li class="${w.held ? 'got' : ''}"><b>${range(w)}</b><span>${w.days} sur ${pl(w.goal, 'jour')}, ${drunk(w)}${w.capped ? `<br>Plafond respecté, +${L.XP.cap} XP` : ''}</span></li>`).join('')}</ul>`;
+}
+// Moins que le mois d'avant : la cible tant qu'elle tient, la réussite ensuite, et rien d'autre.
+function lessLine() {
+  const i = C.months.findIndex(m => m.month === month), m = C.months[i], p = C.months[i - 1];
+  if (!p) return '';
+  const was = monthName(p.month), t = m.less ? `Moins de verres, objectif du mois réussi : un coffre et ${L.XP.less} XP.`
+    : m.over ? '' : m.target == null ? (p.avail >= L.REF_DAYS ? `Pour comparer avec ${was}, complète ${pl(p.blank + p.unknown, 'jour')} de ce mois-là.` : '')
+      : m.drinks <= m.target ? `${drunk(m)} ce mois-ci, ${num(p.drinks)} en ${was}. Moins de ${m.target + 1} à la fin du mois : un coffre et ${L.XP.less} XP.` : '';
+  return t && `<p class="moins ${m.less ? 'got' : ''}">${t}</p>`;
 }
 function notes() {
   const l = Object.entries(S.days).filter(([k, d]) => d.note && k <= today).sort().reverse().slice(0, 10);
@@ -238,7 +242,7 @@ function win() {
   <section><h2>${C.badges.length} badges sur ${list.length}</h2><div class="badges">${list.map(b => { const got = C.badges.includes(b.id); return `<div class="badge ${got ? 'got' : ''} k-${b.id[0]}"><div class="hex">${b.mark}</div><b>${b.name}</b><small>${b.desc}${got ? '' : `<br>${num(Math.min(b.get(C), b.goal))} / ${b.goal}`}</small></div>`; }).join('')}</div></section>
   ${wardrobe()}
   <section><h2>Collection, ${S.items.length} sur ${L.ITEMS.length * L.FINISHES.length}</h2>${S.items.length ? `<div class="items">${S.items.map(c => { const o = medal(c); return `<div>${o.html}<b>${o.name}</b><br><span class="mute">${o.finish}</span></div>`; }).join('')}</div>` : ''}
-  <p class="mute">Un coffre par semaine tenue et un par sommet.</p></section></div>`;
+  <p class="mute">Un coffre par semaine tenue un par sommet, et un par mois avec moins de verres que le précédent.</p></section></div>`;
 }
 
 function me() {
@@ -310,15 +314,33 @@ function hello(ask) {
   showMot();
 }
 let thenReview = false, reviewed = null;
-function follow() { if (C.pending.length) pendingSheet(); else openReview(); }
+function follow() { if (C.pending.length) pendingSheet(); else openNext(); }
+// Fête de la semaine finie, à la première ouverture de la suivante ; puis le bilan du mois s'il attend.
+const WSEEN = 'cordee.semaine';
+let feted = '';
+try { feted = localStorage.getItem(WSEEN) || ''; } catch { /* elle s'affichera une fois par lancement */ }
+function weekSeen() { feted = L.addDays(L.weekStart(today), -7); try { localStorage.setItem(WSEEN, feted); } catch { /* voir plus haut */ } }
+function openNext() {
+  const w = C.weeks.at(-2);
+  if (!w || w.from <= feted || stopPlay || $('#sheet').open || $('#full').open) return openReview();
+  weekSeen();
+  if (!w.held && !w.capped) return openReview();
+  thenReview = true; showWeek(w);
+}
+function showWeek(w) {
+  const g = [w.held && ['Jours sans alcool', `${w.days} sur ${w.goal}`], w.capped && [`${pl(w.drinks, 'verre')}, plafond ${w.cap}`, `+${L.XP.cap} XP`]].filter(Boolean);
+  full(`<div class="party fete"><p class="tag">Semaine du ${range(w)}</p><h2>${w.held ? 'Semaine tenue !' : 'Plafond respecté !'}</h2><div class="gains">${g.map(([a, x]) => `<div><span>${a}</span><b>${x}</b></div>`).join('')}</div><p>Une nouvelle semaine commence, à neuf.</p>
+    ${C.chests ? '<button class="btn sun" data-act="chest">Ouvrir le coffre</button>' : ''}<button class="btn ${C.chests ? 'alt2' : 'sun'}" data-act="closefull">Continuer</button></div>`);
+  confetti(w.held && w.capped ? 180 : 90);
+}
 function openReview() {
   const m = L.reviewDue(S, today);
   if (!m || m === reviewed || stopPlay || $('#sheet').open || $('#full').open) return;
   reviewed = m; showReview(); // une seule fois par lancement ; l'accueil garde un rappel tant qu'aucun choix n'est fait
 }
 $('#full').addEventListener('close', () => {
-  if (news) { news = false; commit(() => {}); return hello(true); }
-  if (afterMot) { afterMot = false; talk(); follow(); } else if (thenReview) { thenReview = false; openReview(); }
+  if (news) { news = false; weekSeen(); commit(() => {}); return hello(true); }
+  if (afterMot) { afterMot = false; talk(); follow(); } else if (thenReview) { thenReview = false; openNext(); }
 });
 function showNews() {
   const g = L.goalNow(S);
@@ -334,11 +356,14 @@ function showReview() {
   const m = L.reviewDue(S, today), t = C.months.find(x => x.month === m), old = C.months.find(x => x.month === L.monthAdd(m, -1)), g = L.goalNow(S);
   const fig = (n, w, txt, was) => `<div><b>${num(n)}</b><span>${w}${n >= 2 ? 's' : ''} ${txt}</span>${old ? `<small>${monthName(old.month)} : ${num(was)}</small>` : ''}</div>`;
   const to = d => `${pl(d, 'jour')} par semaine`;
-  full(`<div class="party bilan"><h2>Ton mois de ${monthName(m)}</h2>${peak(L.MOUNTAINS.indexOf(t.mountain), t)}<p><b>${t.mountain.name}</b><br>${t.top ? 'Sommet atteint' : t.camp ? `Camp ${t.camp} atteint` : 'Dans ta collection'}</p>
+  full(`<div class="party bilan"><h2>Ton mois ${ofMonth(m)}</h2>${peak(L.MOUNTAINS.indexOf(t.mountain), t)}<p><b>${t.mountain.name}</b><br>${t.top ? 'Sommet atteint' : t.camp ? `Camp ${t.camp} atteint` : 'Dans ta collection'}</p>
     <div class="deux">${fig(t.days, 'jour', 'sans alcool', old?.days)}${fig(t.drinks, 'verre', t.drinks > 1 ? 'notés' : 'noté', old?.drinks)}</div>${t.unknown || t.blank ? `<p class="small">${[t.unknown && `${pl(t.unknown, 'jour')} sans nombre de verres`, t.blank && `${pl(t.blank, 'jour')} à confirmer`].filter(Boolean).join(', ')}</p>` : ''}
-    <p>Et maintenant ?</p><button class="btn sun" data-act="choose" data-v="0">Garder ${to(g.days)}</button>
+    ${t.less ? `<div class="reussi"><b>${t.drinks * old.avail < old.drinks * t.avail ? `Moins de verres qu’en ${monthName(old.month)}` : 'Tu restes bien sous ton plafond'}</b><span>Un coffre et ${L.XP.less} XP</span></div>${C.chests ? '<button class="btn sun" data-act="reviewchest">Ouvrir le coffre</button>' : ''}` : ''}<p>Et maintenant ?</p><button class="btn ${t.less && C.chests ? 'alt2' : 'sun'}" data-act="choose" data-v="0">Garder ${to(g.days)}</button>
     <div class="two">${g.days > L.LIMITS.days[0] ? `<button class="btn alt2" data-act="choose" data-v="-1">Baisser à ${g.days - 1}</button>` : ''}${g.days < L.LIMITS.days[1] ? `<button class="btn alt2" data-act="choose" data-v="1">Monter à ${g.days + 1}</button>` : ''}</div><p class="small">Le plafond de verres se règle dans « Moi ».</p></div>`);
+  if (t.less) confetti(180);
 }
+// Le coffre prend la place du bilan, qui revient ensuite pour le choix.
+function reviewChest() { reviewed = null; thenReview = true; openChest(); }
 function choose(v) {
   const m = L.reviewDue(S, today), g = L.goalNow(S);
   commit(s => { s.review = m; if (+v) s.goals = L.setGoal(s, L.reviewFrom(s, today), { days: g.days + +v, cap: g.cap }); });
@@ -471,6 +496,7 @@ function celebrate(b, title, always) {
   if (C.held > b.held) g.push(['Semaine tenue', `${C.week.held && !b.week.held ? `${C.week.days} sur ${C.week.goal}` : 'Bravo'}`]);
   if (C.capped > b.capped) g.push(['Plafond respecté', `+${(C.capped - b.capped) * L.XP.cap} XP`]);
   for (const id of C.badges) if (!b.badges.includes(id)) g.push([`Badge ${L.BADGES.find(x => x.id === id).name}`, `+${L.XP.badge} XP`]);
+  if (C.less > b.less) g.push(['Moins de verres que le mois d’avant', `+${(C.less - b.less) * L.XP.less} XP`]);
   for (const m of C.months) {
     const o = b.months.find(x => x.month === m.month);
     if (m.top && !o?.top) g.push([m.mountain.name, 'Sommet !']);
@@ -479,7 +505,7 @@ function celebrate(b, title, always) {
   }
   if (up) g.push([`Niveau ${C.level}`, C.rank]);
   if (C.chests > b.chests) g.push(['Coffre gagné', 'À ouvrir']);
-  if (!g.length || (!always && g.length === 1 && C.total === b.total)) { if (C.xp > b.xp) confetti(40); return; }
+  if (!g.length || (!always && g.length === 1 && C.total === b.total && C.capped === b.capped && C.less === b.less)) { if (C.xp > b.xp) confetti(40); return; }
   full(`<div class="party">${C.total > b.total ? C.week.days > b.week.days ? `<div class="big">${C.week.days}</div><h2>sur ${pl(C.week.goal, 'jour')} cette semaine</h2>` : `<h2>${title}</h2>` : `<h2>${title}</h2>`}
     <div class="gains">${g.map(([a, x]) => `<div><span>${a}</span><b>${x}</b></div>`).join('')}</div>
     ${C.chests > b.chests ? '<button class="btn sun" data-act="chest">Ouvrir le coffre</button>' : ''}${C.total > b.total && gameNext() ? `<button class="btn bad" data-act="game">Mini-jeu : ${INFO[L.gameOf(gameNext(), calm())][0]}</button>` : ''}<button class="btn ${C.chests > b.chests ? 'alt2' : 'sun'}" data-act="closefull">Continuer</button></div>`);
@@ -674,14 +700,16 @@ async function importFile(f) {
 // Réponses aux jours à confirmer : récompenses d'abord, bilan du mois ensuite s'il attend.
 function answer(change) {
   closeSheet(); thenReview = true;
-  reward(commit(change), 'C’est noté');
-  if (!stopPlay && !$('#full').open) { thenReview = false; openReview(); }
+  const b = commit(change), was = b.weeks.at(-2), w = C.weeks.at(-2), won = w && (w.held && !was?.held || w.capped && !was?.capped);
+  reward(b, 'C’est noté');
+  if (stopPlay || $('#full').open) { if (won) weekSeen(); } // ses gains viennent d'être fêtés
+  else { thenReview = false; openNext(); }
 }
 const ACT = {
   tab: v => { tab = v; render(); $('#view').scrollTop = 0; },
   intro: v => { intro = +v; render(); },
   month: v => { const [y, m] = month.split('-').map(Number); month = L.key(new Date(y, m - 1 + +v, 1, 12)).slice(0, 7); render(); },
-  count, review: showReview, choose,
+  count, review: showReview, reviewchest: reviewChest, choose,
   day: daySheet, slip: slipSheet, pending: pendingSheet, close: closeSheet,
   closefull: () => $('#full').close(),
   mood: v => commit(() => setDay(today, { mood: S.days[today]?.mood === +v ? null : +v })),

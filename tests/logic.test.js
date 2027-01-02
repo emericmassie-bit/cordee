@@ -115,6 +115,20 @@ test('paliers en jours cumulés, coffres', () => {
   assert.equal(run('2027-02-01', 'o'.repeat(12), { items: ['sapin:or'] }).chests, 2);
   assert.equal(run('2027-02-01', 'o'.repeat(14), { goals: [{ from: '2027-02-01', days: 7, cap: 10 }] }).chests, 2);
 });
+test('moins que le mois d’avant : moyenne par jour, coffre, XP et badge', () => {
+  const jan = n => '1'.repeat(n) + 'o'.repeat(31 - n), mk = (a, b, more) => make('2027-01-01', a + b, more), at = '2027-03-01';
+  const big = '2'.repeat(31), less = (a, b, t = at, more) => { const c = L.compute(mk(a, b, more), t); return [c.months[1].target, c.less]; };
+  assert.deepEqual(less(big, '2'.repeat(27) + '1'), [55, 1], '62 en janvier, soit 56 sur 28 jours');
+  assert.deepEqual(less(big, '2'.repeat(28)), [55, 0], 'même moyenne'); assert.deepEqual(less(big, '3'.repeat(28)), [55, 0]);
+  assert.deepEqual(less(big, '1'.repeat(28), '2027-02-28'), [55, 0], 'pas avant la fin du mois');
+  assert.deepEqual(less('o'.repeat(31), 'o'.repeat(28)), [20, 1], 'zéro après zéro'); assert.deepEqual(less(jan(5), '1'.repeat(20) + 'o'.repeat(8)), [20, 1], 'déjà bas'); assert.deepEqual(less(jan(5), '1'.repeat(21) + 'o'.repeat(7)), [20, 0]);
+  assert.deepEqual(less(big, '1'.repeat(27) + '.'), [55, 0], 'jour vide'); assert.deepEqual(less(big, '1'.repeat(27) + 'x'), [55, 0], 'sans nombre');
+  assert.deepEqual(less('2'.repeat(30) + 'x', '1'.repeat(28)), [null, 0]); assert.deepEqual(less('.' + '2'.repeat(30), '1'.repeat(28)), [null, 0]);
+  assert.deepEqual(less('o'.repeat(31), '1'.repeat(12) + 'o'.repeat(16), at, { goals: [{ from: '2027-01-01', days: 3, cap: 4 }] }), [8, 0], 'plafond réglé plus bas');
+  const mid = s => L.compute(make(s, '3'.repeat(L.dayNumber('2027-01-31') - L.dayNumber(s) + 1) + '1'.repeat(28)), at).less; assert.deepEqual([mid('2027-01-18'), mid('2027-01-19')], [1, 0], 'référence d’au moins 14 jours');
+  const a = L.compute(mk(big, '2'.repeat(28)), at), b = L.compute(mk(big, '2'.repeat(27) + '1'), at);
+  assert.deepEqual([b.chests - a.chests, b.xp - a.xp, b.badges.includes('l1')], [1, L.XP.less + L.XP.badge, true]);
+});
 test('montagnes : douze, de plus en plus hautes, le mont Blanc en dernier', () => {
   assert.equal(L.MOUNTAINS.length, 12); assert.equal(L.MOUNTAINS.at(-1).name, 'Mont Blanc');
   L.MOUNTAINS.forEach((m, i) => assert.ok(!i || m.alt > L.MOUNTAINS[i - 1].alt, m.name));
@@ -211,6 +225,8 @@ test('reprise : sur 600 carnets, rien de gagné ne baisse', () => {
 test('noter un jour avec alcool au lieu de le laisser vide ne coûte rien, sur 600 carnets', () => {
   for (let i = 0; i < 600; i++) {
     const { st, today } = book(true); st.goals = [{ from: st.start, days: 1 + int(7), cap: int(20) }]; const s = L.sanitize(st, today), a = L.compute(s, today);
+    if (i % 2) for (const k of a.pending.slice(1)) s.days[k] = { s: 'slip', n: 1 + int(9) }; // presque complet
+    const a2 = L.compute(s, today); Object.assign(a, a2);
     const blank = a.pending.length ? a.pending[int(a.pending.length)] : null; if (!blank) continue;
     s.days[blank] = { ...s.days[blank], s: 'slip', ...(rnd() < .8 ? { n: 1 + int(30) } : {}) }; const b = L.compute(s, today);
     assert.ok(b.xp >= a.xp && b.level >= a.level && b.chests >= a.chests && b.summits === a.summits && b.held === a.held, JSON.stringify(s));

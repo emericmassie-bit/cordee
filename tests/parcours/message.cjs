@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),assert=require('assert/strict');const D=S
 (async()=>{const b=await chromium.launch();const st={v:1,ready:true,start:'2027-01-01',perDay:2,price:3,goals:[{from:'2027-01-01',days:3,cap:10}],kept:[],review:'2099-12',days:{'2027-01-01':{s:'ok'}},reasons:['Mieux dormir','Mes proches']};
 const errs=[];
 const c=await b.newContext({viewport:{width:390,height:844},locale:'fr-FR',timezoneId:'Europe/Paris'});const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()==='error'&&errs.push(m.text()));
-await p.addInitScript(s=>{localStorage['cordee.v1']??=s},JSON.stringify(st));
+await p.addInitScript(s=>{localStorage['cordee.v1']??=s;localStorage['cordee.semaine']='9999-12-31'},JSON.stringify(st));
 await p.clock.install({time:new Date('2027-01-03T09:00:00+01:00')});await p.goto('http://localhost:8123/');
 assert(await p.locator('.mot').isVisible());assert(!(await p.locator('#sheet').evaluate(e=>e.open)));
 await p.click('.mot .btn');await p.waitForSelector('#sheet form[data-form=pending]',{timeout:3000});await p.keyboard.press('Escape');
