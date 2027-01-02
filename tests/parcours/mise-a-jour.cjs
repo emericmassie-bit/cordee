@@ -15,7 +15,7 @@ const T = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', 
     do { await p.reload(); await p.waitForTimeout(2500); n++; v = await p.evaluate(async () => (await (await fetch('logic.js')).text()).includes('MOUNTAINS')); } while (!v && n < 5);
     await p.reload(); assert(v, 'mise à jour reçue'); await p.waitForSelector('.news'); await p.waitForTimeout(300); await p.screenshot({ path: `${SHOTS}/maj-${name}.png` });
     assert.equal(await p.evaluate(() => localStorage['cordee.v1']), before, 'rien d’écrit avant la lecture');
-    await p.click('.news [data-act=closefull]'); const old = JSON.parse(before), now = await p.evaluate(() => JSON.parse(localStorage['cordee.v1']));
+    await p.click('.news [data-act=closefull]'); await p.waitForFunction(() => JSON.parse(localStorage['cordee.v1']).goals, null, { timeout: 4000 }); const old = JSON.parse(before), now = await p.evaluate(() => JSON.parse(localStorage['cordee.v1']));
     for (const k of Object.keys(old)) assert.deepEqual(now[k], old[k], k);
     assert.deepEqual([now.goals, now.kept], [[{ from: '2027-01-01', days: 3, cap: 10 }], ['s3', 'r1']]);
     await p.reload(); await p.waitForTimeout(300); assert.equal(await p.locator('.news').count(), 0, 'une seule fois'); await p.keyboard.press('Escape');
